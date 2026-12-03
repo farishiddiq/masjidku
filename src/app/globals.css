@@ -184,3 +184,68 @@
     background: white;
   }
 }
+
+/* Kubi (maskot): gerak halus, hanya transform + opacity. Mati total saat "kurangi gerakan". */
+.kubi-anim * { transform-box: view-box; }
+@keyframes kubi-wave {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  10%, 30% { transform: rotate(-16deg); }
+  20%, 40% { transform: rotate(7deg); }
+  50% { transform: rotate(-4deg); }
+}
+@keyframes kubi-hop {
+  0%, 55%, 100% { transform: translateY(0); }
+  28% { transform: translateY(-8px); }
+  42% { transform: translateY(0); }
+  72% { transform: translateY(-3px); }
+}
+@keyframes kubi-shadow {
+  0%, 55%, 100% { transform: scaleX(1); }
+  28% { transform: scaleX(0.72); }
+  72% { transform: scaleX(0.88); }
+}
+@keyframes kubi-cheer-l {
+  0%, 55%, 100% { transform: rotate(0deg); }
+  28% { transform: rotate(-10deg); }
+  72% { transform: rotate(-4deg); }
+}
+@keyframes kubi-cheer-r {
+  0%, 55%, 100% { transform: rotate(0deg); }
+  28% { transform: rotate(10deg); }
+  72% { transform: rotate(4deg); }
+}
+@keyframes kubi-twinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+@keyframes kubi-look {
+  0% { transform: rotate(-9deg); }
+  100% { transform: rotate(7deg); }
+}
+@keyframes kubi-sway {
+  0% { transform: rotate(-1.2deg); }
+  100% { transform: rotate(1.2deg); }
+}
+@keyframes kubi-breathe {
+  0% { transform: scaleY(1); }
+  100% { transform: scaleY(1.03); }
+}
+@keyframes kubi-z {
+  0% { opacity: 0; transform: translate(0, 4px); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(5px, -12px); }
+}
+.kubi-anim .kubi-wave-arm { transform-origin: 97px 80px; animation: kubi-wave 3.4s ease-in-out infinite; }
+.kubi-anim .kubi-hop { animation: kubi-hop 1.7s ease-in-out infinite; }
+.kubi-anim .kubi-shadow { transform-origin: 60px 117px; animation: kubi-shadow 1.7s ease-in-out infinite; }
+.kubi-anim .kubi-cheer-l { transform-origin: 23px 80px; animation: kubi-cheer-l 1.7s ease-in-out infinite; }
+.kubi-anim .kubi-cheer-r { transform-origin: 97px 80px; animation: kubi-cheer-r 1.7s ease-in-out infinite; }
+.kubi-anim .kubi-twinkle { animation: kubi-twinkle 1.7s ease-in-out infinite; }
+.kubi-anim .kubi-look-arm { transform-origin: 97px 82px; animation: kubi-look 2.6s ease-in-out infinite alternate; }
+.kubi-anim .kubi-sway { transform-origin: 60px 110px; animation: kubi-sway 3.2s ease-in-out infinite alternate; }
+.kubi-anim .kubi-breathe { transform-origin: 60px 108px; animation: kubi-breathe 3.4s ease-in-out infinite alternate; }
+.kubi-anim .kubi-z { animation: kubi-z 3.2s ease-out infinite; opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .kubi-anim * { animation: none !important; }
+  .kubi-anim .kubi-z { opacity: 0.45; }
+}

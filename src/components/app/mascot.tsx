@@ -21,14 +21,23 @@ function Arm({ d }: { d: string }) {
   return <path d={d} fill="none" stroke={BODY} strokeWidth={7} strokeLinecap="round" />
 }
 
-export function Mascot({ pose = "wave", className }: { pose?: MascotPose; className?: string }) {
+export function Mascot({
+  pose = "wave",
+  animated = true,
+  className,
+}: {
+  pose?: MascotPose
+  /** Gerak halus (CSS). Otomatis mati saat perangkat memakai "kurangi gerakan". */
+  animated?: boolean
+  className?: string
+}) {
   const id = useId()
   const maskId = `kubi-crescent-${id}`
   const lift = pose === "cheer" ? -5 : 0
   const tilt = pose === "rest" ? -7 : pose === "look" ? 3 : 0
 
   return (
-    <svg viewBox="-14 -14 152 142" className={cn("size-28", className)} aria-hidden focusable="false">
+    <svg viewBox="-14 -14 152 142" className={cn("size-28", animated && "kubi-anim", className)} aria-hidden focusable="false">
       <defs>
         <mask id={maskId}>
           <rect x="-14" y="-14" width="152" height="142" fill="white" />
@@ -36,29 +45,33 @@ export function Mascot({ pose = "wave", className }: { pose?: MascotPose; classN
         </mask>
       </defs>
 
-      <ellipse cx="60" cy="117" rx={pose === "cheer" ? 20 : 28} ry="3.5" fill="currentColor" opacity="0.1" />
+      <ellipse className={pose === "cheer" ? "kubi-shadow" : undefined} cx="60" cy="117" rx={pose === "cheer" ? 20 : 28} ry="3.5" fill="currentColor" opacity="0.1" />
 
       <g transform={`translate(0 ${lift}) rotate(${tilt} 60 110)`}>
         {/* tangan di belakang badan */}
         {pose === "wave" && (
           <>
-            <Arm d="M97 80 Q112 76 113 56" />
-            <path d="M118 48 l4 -5 M122 56 l6 -1" stroke={GOLD} strokeWidth="3" strokeLinecap="round" />
+            <g className="kubi-wave-arm">
+              <Arm d="M97 80 Q112 76 113 56" />
+              <path d="M118 48 l4 -5 M122 56 l6 -1" stroke={GOLD} strokeWidth="3" strokeLinecap="round" />
+            </g>
             <Arm d="M23 82 Q14 90 15 100" />
           </>
         )}
         {pose === "cheer" && (
           <>
-            <Arm d="M23 80 Q8 76 8 54" />
-            <Arm d="M97 80 Q112 76 112 54" />
+            <g className="kubi-cheer-l"><Arm d="M23 80 Q8 76 8 54" /></g>
+            <g className="kubi-cheer-r"><Arm d="M97 80 Q112 76 112 54" /></g>
           </>
         )}
         {pose === "look" && (
           <>
             <Arm d="M23 82 Q14 90 15 100" />
-            <Arm d="M97 82 Q108 80 108 70" />
-            <circle cx="108" cy="58" r="10" fill="var(--card)" fillOpacity="0.6" stroke={SHADE} strokeWidth="4" />
-            <path d="M115 66 l9 9" stroke={SHADE} strokeWidth="5" strokeLinecap="round" />
+            <g className="kubi-look-arm">
+              <Arm d="M97 82 Q108 80 108 70" />
+              <circle cx="108" cy="58" r="10" fill="var(--card)" fillOpacity="0.6" stroke={SHADE} strokeWidth="4" />
+              <path d="M115 66 l9 9" stroke={SHADE} strokeWidth="5" strokeLinecap="round" />
+            </g>
           </>
         )}
         {pose === "rest" && (
@@ -68,6 +81,7 @@ export function Mascot({ pose = "wave", className }: { pose?: MascotPose; classN
           </>
         )}
 
+        <g className={pose === "cheer" ? "kubi-hop" : pose === "rest" ? "kubi-breathe" : pose === "look" ? "kubi-sway" : undefined}>
         {/* kaki */}
         <rect x="38" y="104" width="14" height="10" rx="5" fill={SHADE} />
         <rect x="68" y="104" width="14" height="10" rx="5" fill={SHADE} />
@@ -82,19 +96,20 @@ export function Mascot({ pose = "wave", className }: { pose?: MascotPose; classN
         {/* puncak: tiang + bulan sabit */}
         <path d="M60 30 V20" stroke={GOLD} strokeWidth="3" strokeLinecap="round" />
         <circle cx="60" cy="12" r="8.5" fill={GOLD} mask={`url(#${maskId})`} />
+        </g>
       </g>
 
       {pose === "cheer" && (
         <g stroke={GOLD} strokeWidth="3" strokeLinecap="round">
-          <path d="M20 22 v8 M16 26 h8" />
-          <path d="M100 18 v8 M96 22 h8" />
-          <path d="M104 40 v5 M101.5 42.5 h5" strokeWidth="2.5" />
+          <path className="kubi-twinkle" style={{ transformOrigin: "20px 26px" }} d="M20 22 v8 M16 26 h8" />
+          <path className="kubi-twinkle" style={{ transformOrigin: "100px 22px", animationDelay: "0.5s" }} d="M100 18 v8 M96 22 h8" />
+          <path className="kubi-twinkle" style={{ transformOrigin: "104px 42.5px", animationDelay: "1s" }} d="M104 40 v5 M101.5 42.5 h5" strokeWidth="2.5" />
         </g>
       )}
       {pose === "rest" && (
         <g fill="none" stroke="currentColor" strokeOpacity="0.45" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M92 38 h9 l-9 10 h9" />
-          <path d="M104 22 h6 l-6 7 h6" strokeWidth="2" />
+          <path className="kubi-z" d="M92 38 h9 l-9 10 h9" />
+          <path className="kubi-z" style={{ animationDelay: "1.2s" }} d="M104 22 h6 l-6 7 h6" strokeWidth="2" />
         </g>
       )}
     </svg>
