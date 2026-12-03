@@ -467,6 +467,24 @@
 ::view-transition-new(root) {
   animation-duration: 220ms;
 }
+/*
+ * Menu bawah & sidebar adalah "chrome" yang menetap di semua halaman, jadi tidak ikut crossfade.
+ * Bawaan browser memudarkan snapshot lama dan memunculkan yang baru; di tengah transisi menu terlihat
+ * pucat/berkedip dan konten di belakangnya tembus pandang. Tampilkan saja snapshot baru, solid, tanpa animasi.
+ */
+::view-transition-group(app-nav),
+::view-transition-group(app-sidebar) {
+  animation: none;
+}
+::view-transition-old(app-nav),
+::view-transition-old(app-sidebar) {
+  display: none;
+}
+::view-transition-new(app-nav),
+::view-transition-new(app-sidebar) {
+  animation: none;
+  mix-blend-mode: normal;
+}
 /* FLIP lewat View Transitions: kartu yang tersisa bergeser ke tempat baru, kartu yang diputuskan mengecil & pudar. */
 ::view-transition-group(.vt-item) {
   animation-duration: 300ms;
