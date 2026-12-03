@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react"
 import QRCode from "qrcode"
-import { MOSQUE } from "@/lib/demo-data"
+import { MosqueLogo } from "@/components/app/mosque-logo"
+import { useDemo } from "@/lib/store"
 import { ShareActions } from "./share-actions"
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
@@ -12,6 +13,7 @@ const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
  * yang sedang dibuka, bukan dari header server.
  */
 export function QrCard() {
+  const { profile } = useDemo()
   const [qr, setQr] = useState<{ url: string; svg: string } | null>(null)
 
   useEffect(() => {
@@ -24,8 +26,9 @@ export function QrCard() {
   return (
     <div className="flex flex-col gap-4 px-4 pt-2">
       <section className="flex flex-col items-center gap-4 rounded-2xl bg-card p-6 text-center ring-1 ring-foreground/5">
-        <div>
-          <p className="text-lg font-semibold text-balance">{MOSQUE.name}</p>
+        <div className="flex flex-col items-center gap-2">
+          {profile.logo && <MosqueLogo profile={profile} className="size-16" />}
+          <p className="text-lg font-semibold text-balance">{profile.name}</p>
           <p className="text-sm text-muted-foreground">Scan untuk melihat laporan keuangan</p>
         </div>
         {qr ? (

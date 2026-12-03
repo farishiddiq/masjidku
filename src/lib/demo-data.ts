@@ -1,14 +1,17 @@
-import type { Account, AuditEntry, Category, DemoState, Fund, Proof, Transaction } from "./types"
+import type { Account, AuditEntry, Budget, Category, DemoState, Fund, Member, MosqueProfile, Proof, Transaction } from "./types"
 
 /**
  * DATA DEMO — terisolasi untuk prototipe UI.
  * Semua angka ilustratif, bukan data keuangan riil.
  */
 
-export const MOSQUE = {
+export const MOSQUE: MosqueProfile = {
   name: "Masjid Al-Ikhlas",
   address: "Jl. Melati No. 12, Bandung",
 }
+
+/** Id masjid demo bawaan pada workspace */
+export const DEFAULT_MOSQUE_ID = "al-ikhlas"
 
 /** Tanggal "hari ini" dikunci agar data demo konsisten */
 export const DEMO_TODAY = "2026-11-30"
@@ -20,6 +23,15 @@ export const USERS = {
   bendahara: "Ahmad · Bendahara",
   ketua: "H. Mahmud · Ketua DKM",
 } as const
+
+/** Kata sandi akun demo. Hanya untuk prototipe; ditampilkan di layar masuk. */
+export const DEMO_PASSWORD = "demo1234"
+
+export const DEMO_MEMBERS: Member[] = [
+  { id: "u-ahmad", name: "Ahmad", email: "ahmad@masjid.demo", role: "bendahara", active: true, joinedAt: "2026-01-05" },
+  { id: "u-mahmud", name: "H. Mahmud", email: "mahmud@masjid.demo", role: "ketua", active: true, joinedAt: "2026-01-05" },
+  { id: "u-yusuf", name: "Yusuf", email: "yusuf@masjid.demo", role: "pengurus", active: true, joinedAt: "2026-02-14" },
+]
 
 export const ACCOUNTS: Account[] = [
   { id: "kas", name: "Kas Masjid", kind: "tunai", detail: "Brankas sekretariat", opening: 4_000_000 },
@@ -134,6 +146,50 @@ function kasReconciliation(txs: Transaction[]) {
   return {
     id: "r-seed-kas", accountId: "kas", at: `${asOf}T16:40`, systemBalance: system, actualBalance: system,
     reason: "", user: USERS.bendahara,
+  }
+}
+
+/** Naikkan setiap kali bentuk DemoState berubah dan tambahkan langkahnya di migrateState. */
+export const STATE_VERSION = 3
+
+/** Masjid baru: kategori dan jenis dana bawaan sesuai PRD, satu kas, tanpa transaksi. */
+export function buildBlankMosque(profile: MosqueProfile, owner: Member): DemoState {
+  return {
+    version: STATE_VERSION,
+    role: owner.role,
+    userId: owner.id,
+    profile,
+    members: [owner],
+    budgets: [],
+    accounts: [{ id: "kas", name: "Kas Masjid", kind: "tunai", detail: "", opening: 0 }],
+    funds: FUNDS.map((f) => ({ ...f, opening: 0, allowedCategories: f.allowedCategories ? [...f.allowedCategories] : undefined })),
+    categories: CATEGORIES.map((c) => ({ ...c })),
+    settings: { approvalThreshold: APPROVAL_THRESHOLD, lowBalance: 0, reconcileDays: 14 },
+    transactions: [],
+    audit: [],
+    reconciliations: [],
+    seq: 0,
+  }
+}
+
+/**
+ * Membawa data tersimpan (atau berkas cadangan) dari versi lama ke bentuk terbaru.
+ * Mengembalikan null bila bentuknya tidak dikenali.
+ */
+export function migrateState(raw: unknown): DemoState | null {
+  const st = raw as Partial<DemoState> | null
+  if (!st || typeof st !== "object") return null
+  if (![st.accounts, st.funds, st.categories, st.transactions, st.audit].every(Array.isArray) || !st.settings) return null
+  if (typeof st.version !== "number" || st.version > STATE_VERSION || st.version < 2) return null
+  return {
+    ...(st as DemoState),
+    version: STATE_VERSION,
+    role: st.role ?? "bendahara",
+    userId: st.userId ?? "",
+    profile: st.profile ?? { ...MOSQUE },
+    members: Array.isArray(st.members) && st.members.length ? st.members : DEMO_MEMBERS.map((m) => ({ ...m })),
+    budgets: Array.isArray(st.budgets) ? st.budgets : [],
+    reconciliations: Array.isArray(st.reconciliations) ? st.reconciliations : [],
   }
 }
 
@@ -254,6 +310,22 @@ export function buildSeed(): DemoState {
     categoryId: "kegiatan", description: "Konsumsi kajian akbar Maulid", method: "tunai",
     status: "disetujui", proofs: proof("nota-konsumsi.jpg"),
   })
+  // Untuk laporan khusus Wakaf dan Ramadan
+  add({
+    date: "2026-10-09", type: "income", amount: 2_000_000, accountId: "bsi", fundId: "wakaf",
+    categoryId: "wakaf", description: "Wakaf untuk pembangunan tempat wudhu", counterparty: "Hamba Allah",
+    method: "transfer", status: "disetujui", proofs: proof("bukti-wakaf.jpg"),
+  })
+  add({
+    date: "2026-11-10", type: "income", amount: 1_000_000, accountId: "bsi", fundId: "ramadan",
+    categoryId: "donasi-ramadan", description: "Donasi persiapan Ramadan 1448 H", counterparty: "Hamba Allah",
+    method: "transfer", status: "disetujui", proofs: proof("bukti-donasi-ramadan.jpg"),
+  })
+  add({
+    date: "2026-11-17", type: "income", amount: 450_000, accountId: "qris", fundId: "ramadan",
+    categoryId: "donasi-ramadan", description: "Infak QRIS persiapan Ramadan", method: "qris",
+    status: "disetujui", proofs: proof("mutasi-qris-ramadan.png"),
+  })
   // Menunggu persetujuan
   add({
     date: "2026-11-28", type: "expense", amount: 1_250_000, accountId: "bsi", fundId: "pembangunan",
@@ -317,9 +389,20 @@ export function buildSeed(): DemoState {
   )
   audit.sort((a, b) => b.at.localeCompare(a.at))
 
+  const budgets: Budget[] = [
+    { id: "b-listrik", categoryId: "listrik", period: "bulan", amount: 1_000_000 },
+    { id: "b-kebersihan", categoryId: "kebersihan", period: "bulan", amount: 600_000 },
+    { id: "b-kegiatan", categoryId: "kegiatan", period: "bulan", amount: 1_500_000 },
+    { id: "b-pembangunan", categoryId: "pembangunan", period: "tahun", amount: 10_000_000 },
+  ]
+
   return {
-    version: 2,
+    version: STATE_VERSION,
     role: "bendahara",
+    userId: "",
+    profile: { ...MOSQUE, phone: "(022) 555-0123", inspector: "Yusuf (Sekretaris)" },
+    members: DEMO_MEMBERS.map((m) => ({ ...m })),
+    budgets,
     accounts: ACCOUNTS.map((a) => ({ ...a })),
     funds: FUNDS.map((f) => ({ ...f })),
     categories: CATEGORIES.map((c) => ({ ...c })),

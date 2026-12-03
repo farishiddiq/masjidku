@@ -1,13 +1,13 @@
 "use client"
 
 import { useState } from "react"
-import { Mascot } from "@/components/app/mascot"
+import { Letterhead, MosqueLogo } from "@/components/app/mosque-logo"
 import { CaretLeft as ChevronLeft, CaretRight as ChevronRight, Lock, Printer } from "@phosphor-icons/react/ssr"
 import { CashflowChart, CategoryBars } from "@/components/app/charts"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { RollingNumber } from "@/components/app/rolling-number"
 import { Button } from "@/components/ui/button"
-import { DEMO_TODAY, MOSQUE } from "@/lib/demo-data"
+import { DEMO_TODAY } from "@/lib/demo-data"
 import { dateTime, longDate, monthLabel, monthShort, rupiah, shiftMonth, shortDate } from "@/lib/format"
 import { byCategory, flows, fundBalance, isPosted, monthRange, totalBalance, yearRange } from "@/lib/ledger"
 import { categoryName, useDemo } from "@/lib/store"
@@ -22,7 +22,7 @@ const CURRENT_MONTH = DEMO_TODAY.slice(0, 7)
  * transaksi "agregat" hanya masuk total; bukti internal tidak tersedia.
  */
 export function PublicView() {
-  const { transactions, funds: fundList } = useDemo()
+  const { transactions, funds: fundList, profile } = useDemo()
   const [mode, setMode] = useState<"bulan" | "tahun">("bulan")
   const [month, setMonth] = useState(CURRENT_MONTH)
   const year = Number(DEMO_TODAY.slice(0, 4))
@@ -45,16 +45,15 @@ export function PublicView() {
   return (
     <div className="mx-auto min-h-dvh w-full max-w-xl px-4 pt-safe pb-safe">
       <div className="hidden print:block">
-        <p className="text-lg font-semibold">{MOSQUE.name}</p>
-        <p className="text-sm">{MOSQUE.address}</p>
+        <Letterhead profile={profile} />
         <p className="mt-2 font-semibold">Laporan Keuangan · {periodLabel}</p>
         <p className="mb-3 text-xs">Dicetak {longDate(DEMO_TODAY)}</p>
       </div>
       <header data-print-hide className="pt-8 pb-6 text-center">
-        <Mascot pose="wave" className="mx-auto -mb-1 size-24 text-foreground" />
+        <MosqueLogo profile={profile} className={cn("mx-auto -mb-1", profile.logo ? "size-20" : "size-24")} />
         <p className="text-sm font-medium text-primary">Transparansi keuangan</p>
-        <h1 className="mt-1 text-2xl font-semibold text-balance">{MOSQUE.name}</h1>
-        <p className="text-sm text-muted-foreground">{MOSQUE.address}</p>
+        <h1 className="mt-1 text-2xl font-semibold text-balance">{profile.name}</h1>
+        <p className="text-sm text-muted-foreground">{profile.address}</p>
       </header>
 
       <div data-print-hide className="mb-3">

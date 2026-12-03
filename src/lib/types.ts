@@ -1,7 +1,8 @@
 export type TxType = "income" | "expense" | "transfer"
 export type TxStatus = "disetujui" | "menunggu" | "ditolak" | "dibatalkan"
 export type PaymentMethod = "tunai" | "transfer" | "qris" | "ewallet" | "lainnya"
-export type Role = "bendahara" | "ketua"
+/** pengurus = anggota DKM lain (mis. sekretaris): melihat saja */
+export type Role = "bendahara" | "ketua" | "pengurus"
 
 export interface Account {
   id: string
@@ -71,6 +72,8 @@ export interface Transaction {
   createdAt: string
   corrected?: boolean
   visibility: Visibility
+  /** Diimpor dari berkas lama: catatan historis, tidak melewati persetujuan dan tidak wajib berbukti */
+  imported?: boolean
 }
 
 export interface AuditEntry {
@@ -103,9 +106,44 @@ export interface Settings {
   reconcileDays: number
 }
 
+export interface MosqueProfile {
+  name: string
+  address: string
+  phone?: string
+  /** Logo kecil (data URL) untuk kop laporan dan halaman publik */
+  logo?: string
+  /** Nama pemeriksa / sekretaris untuk kolom tanda tangan ketiga (opsional) */
+  inspector?: string
+}
+
+/** Keanggotaan pengurus pada satu masjid. Kredensial login disimpan terpisah (workspace). */
+export interface Member {
+  /** Sama dengan id akun login */
+  id: string
+  name: string
+  email: string
+  role: Role
+  active: boolean
+  joinedAt: string
+}
+
+/** Anggaran satu kategori pengeluaran per bulan atau per tahun berjalan */
+export interface Budget {
+  id: string
+  categoryId: string
+  period: "bulan" | "tahun"
+  amount: number
+}
+
 export interface DemoState {
   version: number
+  /** Peran pengguna yang sedang masuk; diisi ulang dari keanggotaan setiap login / ganti masjid */
   role: Role
+  /** Id akun yang sedang masuk pada masjid ini */
+  userId: string
+  profile: MosqueProfile
+  members: Member[]
+  budgets: Budget[]
   accounts: Account[]
   funds: Fund[]
   categories: Category[]

@@ -10,9 +10,22 @@ Dashboard (periode + rentang kustom, grafik arus kas & kategori, pengingat) · c
 kas & rekening (tambah, saldo awal, arsip, rekonsiliasi + histori) · jenis dana terbatas + aturan · kategori ·
 riwayat dengan filter lengkap, ekspor Excel/CSV, cetak · bukti nyata (foto dikompres, pratinjau, unduh) ·
 koreksi & edit dengan audit trail · persetujuan dengan batas yang bisa diatur · laporan bulanan/tahunan/kategori/dana/kas
-(Excel .xlsx, CSV, PDF) · halaman publik + QR · peran Bendahara vs Ketua DKM · mode gelap · cadangan data.
+(Excel .xlsx, CSV, PDF) · halaman publik + QR · mode gelap · cadangan data.
 
-Belum (butuh backend): login/auth, Supabase + RLS, storage bukti privat, validasi server, rate limiting, backup otomatis.
+Ditambahkan kemudian (semua masih di sisi klien, siap dipindah ke backend):
+
+- **Login & sesi**: masuk dengan email + kata sandi (tersamar SHA-256 di localStorage, hanya gerbang prototipe), keluar, ganti kata sandi.
+- **Banyak masjid**: tiap masjid punya data terpisah penuh; ganti dan tambah masjid dari menu Lainnya.
+- **Pengurus**: Ketua menambah pengurus, mengubah peran (Bendahara / Ketua DKM / Pengurus-baca saja), menonaktifkan, dan mengatur ulang kata sandi; semua tercatat di audit trail.
+- **Profil masjid**: nama, alamat, telepon, logo, pemeriksa; dipakai di kop laporan, halaman publik, QR, dan kolom tanda tangan.
+- **Anggaran**: batas per kategori pengeluaran (bulanan/tahunan), pemantauan pemakaian, peringatan di Beranda dan saat mencatat.
+- **Impor Excel/CSV**: pencocokan kolom otomatis, pratinjau, deteksi baris bermasalah dan duplikat, templat unduhan.
+- **Laporan khusus**: Ramadan, Zakat, dan Wakaf berdasarkan jenis dana, dengan pemeriksaan aturan pemakaian dan ekspor.
+
+Akun demo (kata sandi `demo1234`): `ahmad@masjid.demo` (Bendahara), `mahmud@masjid.demo` (Ketua DKM), `yusuf@masjid.demo` (Pengurus).
+
+Belum (butuh backend): autentikasi sungguhan, Supabase + RLS, storage bukti privat, validasi server, rate limiting, backup otomatis.
+Karena itu login di prototipe ini bukan keamanan: siapa pun yang memegang perangkat dapat membaca localStorage.
 
 ## Menjalankan
 

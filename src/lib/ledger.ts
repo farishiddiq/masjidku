@@ -66,10 +66,11 @@ export function flows(txs: Transaction[], range: Range) {
   return { income, expense, net: income - expense }
 }
 
-export function byCategory(txs: Transaction[], type: "income" | "expense", range: Range) {
+export function byCategory(txs: Transaction[], type: "income" | "expense", range: Range, fundId?: string) {
   const totals = new Map<string, number>()
   for (const t of txs) {
     if (!isPosted(t) || t.type !== type || !inRange(t.date, range) || !t.categoryId) continue
+    if (fundId && t.fundId !== fundId) continue
     totals.set(t.categoryId, (totals.get(t.categoryId) ?? 0) + t.amount)
   }
   return [...totals.entries()]
@@ -125,5 +126,23 @@ export function addDays(iso: string, delta: number) {
 }
 
 export function needsProof(t: Transaction) {
-  return t.type === "expense" && t.proofs.length === 0 && t.status !== "dibatalkan" && t.status !== "ditolak"
+  return t.type === "expense" && !t.imported && t.proofs.length === 0 && t.status !== "dibatalkan" && t.status !== "ditolak"
+}
+
+/* ------------------------------------------------------------------ */
+/* Anggaran                                                            */
+/* ------------------------------------------------------------------ */
+
+/** Rentang yang dipakai anggaran `period` pada tanggal `onDate`: bulan itu, atau tahun itu sampai tanggal tersebut. */
+export function budgetRange(period: "bulan" | "tahun", onDate: string) {
+  return period === "bulan" ? monthRange(onDate.slice(0, 7)) : { from: `${onDate.slice(0, 4)}-01-01`, to: `${onDate.slice(0, 4)}-12-31` }
+}
+
+/** Pengeluaran disetujui pada kategori tersebut dalam periode anggaran yang memuat `onDate`. */
+export function budgetSpent(txs: Transaction[], categoryId: string, period: "bulan" | "tahun", onDate: string) {
+  const range = budgetRange(period, onDate)
+  return txs.reduce((sum, t) => {
+    if (!isPosted(t) || t.type !== "expense" || t.categoryId !== categoryId || !inRange(t.date, range)) return sum
+    return sum + t.amount
+  }, 0)
 }

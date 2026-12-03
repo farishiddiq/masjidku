@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { dateTime, rupiah } from "@/lib/format"
 import { animateListChange, shakeInvalid } from "@/lib/motion"
-import { approveTransaction, rejectTransaction, useDemo } from "@/lib/store"
+import { approvalBlocker, approveTransaction, rejectTransaction, useDemo } from "@/lib/store"
 import type { Transaction } from "@/lib/types"
 
 export default function PersetujuanPage() {
@@ -102,6 +102,11 @@ export default function PersetujuanPage() {
                     disabled={!canDecide}
                     aria-describedby={!canDecide ? "role-note" : undefined}
                     onClick={() => {
+                      const blocker = approvalBlocker(t.id)
+                      if (blocker) {
+                        toast.error("Belum bisa disetujui", { description: blocker })
+                        return
+                      }
                       animateListChange(() => approveTransaction(t.id))
                       toast.success("Pengeluaran disetujui", { description: `${rupiah(t.amount)} dibukukan, saldo diperbarui.` })
                     }}

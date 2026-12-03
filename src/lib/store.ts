@@ -1,18 +1,21 @@
 "use client"
 
-import { can } from "./permissions"
+import { can, ROLE_INFO } from "./permissions"
 import { useSyncExternalStore } from "react"
-import { DEMO_TODAY, USERS, buildSeed } from "./demo-data"
+import { DEFAULT_MOSQUE_ID, DEMO_TODAY, buildBlankMosque, buildSeed, migrateState } from "./demo-data"
 import { rupiah } from "./format"
 import { accountBalance, fundBalance, setMaster } from "./ledger"
-import type { Account, AuditEntry, Category, DemoState, Fund, PaymentMethod, Proof, Role, Settings, Transaction, TxType, Visibility } from "./types"
+import type { Account, AuditEntry, Budget, Category, DemoState, Fund, Member, MosqueProfile, PaymentMethod, Proof, Role, Settings, Transaction, TxType, Visibility } from "./types"
+import {
+  type Credential, getRegistry, hashPassword, loadMosque, newSalt, normalizeEmail, patchRegistry, resetWorkspaceStorage, saveMosque,
+} from "./workspace"
 
 /**
  * Store demo di browser (localStorage). Pengganti sementara untuk Supabase:
  * setiap aksi di sini kelak menjadi RPC/transaksi database di server.
+ * `state` adalah data SATU masjid (masjid aktif); pindah masjid = memuat state lain, jadi data tidak bercampur.
  */
 
-const STORAGE_KEY = "masjidku-demo-v2"
 const SEED = buildSeed()
 
 let state: DemoState = SEED
@@ -20,21 +23,21 @@ let hydrated = false
 setMaster(SEED)
 const listeners = new Set<() => void>()
 
+/** Peran dan id pengguna mengikuti sesi masuk + keanggotaan pada masjid ini. */
+function bindSession(s: DemoState): DemoState {
+  const userId = getRegistry().sessionUserId
+  const member = userId ? s.members.find((m) => m.id === userId && m.active) : undefined
+  const role: Role = member?.role ?? "pengurus"
+  const id = member?.id ?? ""
+  return s.role === role && s.userId === id ? s : { ...s, role, userId: id }
+}
+
 function read() {
   if (!hydrated && typeof window !== "undefined") {
     hydrated = true
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY)
-      if (raw) {
-        const parsed = JSON.parse(raw) as DemoState
-        if (parsed.version === SEED.version) {
-          state = parsed
-          setMaster(state)
-        }
-      }
-    } catch {
-      // data rusak: abaikan dan pakai seed
-    }
+    const reg = getRegistry()
+    state = bindSession(loadMosque(reg.activeMosqueId) ?? buildSeed())
+    setMaster(state)
   }
   return state
 }
@@ -51,11 +54,7 @@ function peek() {
 function write(next: DemoState) {
   state = next
   setMaster(next)
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-  } catch {
-    // penyimpanan penuh / mode privat: tetap jalan di memori
-  }
+  saveMosque(getRegistry().activeMosqueId, next)
   listeners.forEach((l) => l())
 }
 
@@ -73,8 +72,21 @@ function now() {
   return `${DEMO_TODAY}T${time}`
 }
 
+/** "Ahmad · Bendahara" — nama + peran, dipakai untuk audit trail dan kolom "dicatat oleh". */
 function currentUser(s: DemoState) {
-  return USERS[s.role]
+  const name = s.members.find((m) => m.id === s.userId)?.name ?? "Pengguna"
+  return `${name} · ${ROLE_INFO[s.role].label}`
+}
+
+/** Anggota yang sedang masuk pada masjid aktif (null bila belum masuk). */
+export function meOf(s: DemoState): Member | null {
+  return s.members.find((m) => m.id === s.userId && m.active) ?? null
+}
+
+/** Nama untuk kolom tanda tangan laporan: bendahara dan ketua pertama yang aktif. */
+export function signatories(s: DemoState) {
+  const first = (role: Role) => s.members.find((m) => m.role === role && m.active)?.name ?? ""
+  return { bendahara: first("bendahara"), ketua: first("ketua"), inspector: s.profile.inspector?.trim() ?? "" }
 }
 
 function audit(s: DemoState, entry: Omit<AuditEntry, "id" | "at" | "user">): AuditEntry {
@@ -101,20 +113,25 @@ export interface NewTransaction {
 export type FieldErrors = Partial<Record<keyof NewTransaction, string>>
 
 /** Validasi yang sama dipakai form (di klien) dan store (sebagai "server"). */
-export function validateTransaction(input: NewTransaction, txs: Transaction[]): FieldErrors {
+export function validateTransaction(input: NewTransaction, txs: Transaction[], opts?: { skipBalance?: boolean }): FieldErrors {
   const errors: FieldErrors = {}
-  const { funds, categories } = read()
-  if (!input.amount || input.amount <= 0) errors.amount = "Isi nominal lebih dari Rp0."
+  const skipBalance = opts?.skipBalance === true
+  const { funds, categories, accounts } = read()
+  if (!input.amount || !(input.amount > 0)) errors.amount = "Isi nominal lebih dari Rp0."
+  else if (!Number.isSafeInteger(input.amount)) errors.amount = "Nominal harus berupa bilangan rupiah bulat."
   if (!input.date) errors.date = "Pilih tanggal transaksi."
   else if (input.date > DEMO_TODAY) errors.date = "Tanggal tidak boleh di masa depan."
   if (!input.accountId) {
     errors.accountId = input.type === "income" ? "Pilih kas atau rekening tujuan." : "Pilih kas atau rekening asal."
+  } else if (!accounts.some((a) => a.id === input.accountId && !a.archived)) {
+    errors.accountId = "Kas atau rekening tidak ditemukan atau sudah diarsipkan."
   }
 
   if (input.type === "transfer") {
     if (!input.toAccountId) errors.toAccountId = "Pilih kas atau rekening tujuan."
+    else if (!accounts.some((a) => a.id === input.toAccountId && !a.archived)) errors.toAccountId = "Kas atau rekening tujuan tidak ditemukan atau sudah diarsipkan."
     else if (input.toAccountId === input.accountId) errors.toAccountId = "Tujuan harus berbeda dari kas asal."
-    if (input.accountId && input.amount > 0 && !errors.toAccountId) {
+    if (!skipBalance && input.accountId && input.amount > 0 && !errors.toAccountId) {
       const available = accountBalance(txs, input.accountId)
       if (input.amount > available) errors.amount = `Saldo ${accountName(input.accountId)} hanya ${rupiah(available)}.`
     }
@@ -122,7 +139,14 @@ export function validateTransaction(input: NewTransaction, txs: Transaction[]): 
   }
 
   if (!input.categoryId) errors.categoryId = "Pilih kategori."
+  else {
+    const cat = categories.find((c) => c.id === input.categoryId)
+    if (!cat || cat.archived) errors.categoryId = "Kategori tidak ditemukan atau sudah diarsipkan."
+    else if (cat.type !== input.type) errors.categoryId = `Kategori ini untuk ${cat.type === "income" ? "pemasukan" : "pengeluaran"}, bukan ${input.type === "income" ? "pemasukan" : "pengeluaran"}.`
+  }
   if (!input.fundId) errors.fundId = "Pilih jenis dana."
+  else if (!funds.some((f) => f.id === input.fundId)) errors.fundId = "Jenis dana tidak ditemukan."
+  else if (funds.find((f) => f.id === input.fundId)?.archived) errors.fundId = `${funds.find((f) => f.id === input.fundId)?.name} sudah diarsipkan.`
 
   if (input.type === "expense") {
     if (!input.description.trim()) errors.description = "Tulis keterangan singkat, misalnya barang yang dibeli."
@@ -134,11 +158,11 @@ export function validateTransaction(input: NewTransaction, txs: Transaction[]): 
         ? `${fund.name} hanya untuk: ${allowed}.`
         : `Belum ada kategori yang diizinkan untuk ${fund.name}. Atur di Kas & Dana.`
     }
-    if (input.amount > 0 && input.accountId && !errors.amount) {
+    if (!skipBalance && input.amount > 0 && input.accountId && !errors.amount) {
       const available = accountBalance(txs, input.accountId)
       if (input.amount > available) errors.amount = `Saldo ${accountName(input.accountId)} hanya ${rupiah(available)}.`
     }
-    if (input.amount > 0 && input.fundId && !errors.amount && !errors.fundId) {
+    if (!skipBalance && input.amount > 0 && input.fundId && !errors.amount && !errors.fundId) {
       const available = fundBalance(txs, input.fundId)
       if (input.amount > available) errors.fundId = `Saldo ${fund?.name} hanya ${rupiah(available)}.`
     }
@@ -202,13 +226,48 @@ function updateTx(id: string, patch: (t: Transaction) => Transaction, entry: Omi
   })
 }
 
-export function approveTransaction(id: string) {
+/**
+ * Setelah perubahan, kas dan dana yang tersentuh transaksi ini tidak boleh bersaldo negatif.
+ * Saldo dihitung hanya dari transaksi "disetujui", jadi beberapa pengajuan yang masing-masing
+ * cukup saat diajukan bisa saling menghabiskan saldo; pengecekan ulang ini menutup celah itu.
+ */
+function negativeBalanceError(next: Transaction[], tx: Transaction): string | null {
+  const { accounts, funds } = read()
+  for (const accId of [tx.accountId, tx.toAccountId]) {
+    if (!accId) continue
+    const bal = accountBalance(next, accId)
+    if (bal < 0) return `Saldo ${accounts.find((a) => a.id === accId)?.name ?? accId} akan menjadi ${rupiah(bal)}.`
+  }
+  if (tx.fundId) {
+    const bal = fundBalance(next, tx.fundId)
+    if (bal < 0) return `Saldo ${funds.find((f) => f.id === tx.fundId)?.name ?? tx.fundId} akan menjadi ${rupiah(bal)}.`
+  }
+  return null
+}
+
+/** Daftar transaksi andaikan `id` diganti oleh hasil `patch`. */
+function withPatched(txs: Transaction[], id: string, patch: (t: Transaction) => Transaction) {
+  return txs.map((t) => (t.id === id ? patch(t) : t))
+}
+
+/** Alasan pengajuan belum bisa disetujui, atau null jika boleh. Dipakai UI sebelum memulai animasi. */
+export function approvalBlocker(id: string): string | null {
   const s = read()
   const tx = s.transactions.find((t) => t.id === id)
-  if (!tx || !can(s.role, "setujui") || tx.status !== "menunggu") return
+  if (!tx) return "Pengajuan tidak ditemukan."
+  if (!can(s.role, "setujui")) return "Hanya Ketua DKM yang dapat menyetujui."
+  if (tx.status !== "menunggu") return "Pengajuan ini sudah diputuskan."
+  const blocked = negativeBalanceError(withPatched(s.transactions, id, (t) => ({ ...t, status: "disetujui" })), tx)
+  return blocked ? `${blocked} Tolak pengajuan ini atau tambah saldo dulu.` : null
+}
+
+export function approveTransaction(id: string): Result {
+  const blocker = approvalBlocker(id)
+  if (blocker) return fail(blocker)
   updateTx(id, (t) => ({ ...t, status: "disetujui" }), {
     action: "Menyetujui pengeluaran", before: "Menunggu persetujuan", after: "Disetujui",
   })
+  return { ok: true }
 }
 
 export function rejectTransaction(id: string, reason: string) {
@@ -220,22 +279,39 @@ export function rejectTransaction(id: string, reason: string) {
   })
 }
 
-export function cancelTransaction(id: string, reason: string) {
+export function cancelTransaction(id: string, reason: string): Result {
   const s = read()
   const tx = s.transactions.find((t) => t.id === id)
-  if (!tx || !can(s.role, "tulis") || tx.status === "dibatalkan") return
+  if (!tx) return fail("Transaksi tidak ditemukan.")
+  if (!can(s.role, "tulis")) return fail("Peran Anda tidak dapat membatalkan transaksi.")
+  if (tx.status === "dibatalkan") return fail("Transaksi sudah dibatalkan.")
+  if (tx.status === "ditolak") return fail("Transaksi yang ditolak tidak perlu dibatalkan.")
+  const blocked = tx.status === "disetujui" ? negativeBalanceError(withPatched(s.transactions, id, (t) => ({ ...t, status: "dibatalkan" })), tx) : null
+  if (blocked) return fail(`Tidak bisa dibatalkan, uangnya sudah terpakai. ${blocked}`)
   updateTx(id, (t) => ({ ...t, status: "dibatalkan" }), {
     action: "Membatalkan transaksi", before: statusLabel(tx.status), after: "Dibatalkan", reason,
   })
+  return { ok: true }
 }
 
-export function correctTransaction(id: string, amount: number, reason: string) {
+export function correctTransaction(id: string, amount: number, reason: string): Result {
   const s = read()
   const tx = s.transactions.find((t) => t.id === id)
-  if (!tx || !can(s.role, "tulis") || amount <= 0 || amount === tx.amount) return
+  if (!tx) return fail("Transaksi tidak ditemukan.")
+  if (!can(s.role, "tulis")) return fail("Peran Anda tidak dapat mengoreksi transaksi.")
+  if (tx.status === "dibatalkan" || tx.status === "ditolak") return fail("Transaksi yang sudah dibatalkan atau ditolak tidak dapat dikoreksi.")
+  if (!Number.isSafeInteger(amount) || amount <= 0) return fail("Isi nominal rupiah bulat lebih dari Rp0.")
+  if (amount === tx.amount) return fail("Nominal sama dengan sebelumnya.")
+  const { approvalThreshold } = s.settings
+  if (tx.type === "expense" && tx.status === "disetujui" && tx.amount < approvalThreshold && amount >= approvalThreshold) {
+    return fail(`Nominal ${rupiah(amount)} melewati batas persetujuan ${rupiah(approvalThreshold)}. Batalkan transaksi ini lalu ajukan pengeluaran baru.`)
+  }
+  const blocked = tx.status === "disetujui" ? negativeBalanceError(withPatched(s.transactions, id, (t) => ({ ...t, amount })), tx) : null
+  if (blocked) return fail(`Koreksi ditolak. ${blocked}`)
   updateTx(id, (t) => ({ ...t, amount, corrected: true }), {
     action: "Mengoreksi nominal transaksi", before: rupiah(tx.amount), after: rupiah(amount), reason,
   })
+  return { ok: true }
 }
 
 export function attachProofs(id: string, proofs: Proof[]) {
@@ -268,14 +344,328 @@ export function reconcile(accountId: string, actualBalance: number, reason: stri
   })
 }
 
-export function setRole(role: Role) {
-  const s = read()
-  if (s.role === role) return
-  write({ ...s, role })
+/* ------------------------------------------------------------------ */
+/* Akun, sesi, dan banyak masjid (workspace)                           */
+/* ------------------------------------------------------------------ */
+
+/** Data satu masjid dari penyimpanan; masjid bawaan yang belum pernah diubah dibuat dari seed. */
+function stateOf(mosqueId: string): DemoState | null {
+  // write() selalu menyimpan, jadi penyimpanan adalah sumber kebenaran untuk masjid mana pun
+  return loadMosque(mosqueId) ?? (mosqueId === DEFAULT_MOSQUE_ID ? buildSeed() : null)
 }
 
+/** Menjadikan masjid `id` sebagai masjid aktif di memori (sesi dibaca dari registry). */
+function loadActive(id: string) {
+  hydrated = true
+  state = bindSession(stateOf(id) ?? buildSeed())
+  setMaster(state)
+  listeners.forEach((l) => l())
+}
+
+let failedLogins = 0
+let lockedUntil = 0
+
+export function login(email: string, password: string): Result {
+  if (Date.now() < lockedUntil) return fail("Terlalu banyak percobaan. Coba lagi sebentar lagi.")
+  const reg = getRegistry()
+  const cred = reg.credentials.find((c) => c.email === normalizeEmail(email))
+  if (!cred || cred.hash !== hashPassword(password, cred.salt)) {
+    if (++failedLogins >= 5) {
+      failedLogins = 0
+      lockedUntil = Date.now() + 30_000
+      return fail("Terlalu banyak percobaan. Coba lagi 30 detik lagi.")
+    }
+    return fail("Email atau kata sandi salah.")
+  }
+  failedLogins = 0
+  const mine = reg.mosques.filter((m) => stateOf(m.id)?.members.some((mb) => mb.id === cred.userId && mb.active))
+  if (!mine.length) return fail("Akun ini tidak aktif di masjid mana pun. Hubungi Ketua DKM.")
+  const target = mine.find((m) => m.id === reg.activeMosqueId) ?? mine[0]
+  patchRegistry({ sessionUserId: cred.userId, activeMosqueId: target.id })
+  loadActive(target.id)
+  return { ok: true }
+}
+
+export function logout() {
+  patchRegistry({ sessionUserId: null })
+  loadActive(getRegistry().activeMosqueId)
+}
+
+/** Masjid tempat pengguna yang sedang masuk menjadi anggota aktif. */
+export function myMosques() {
+  const reg = getRegistry()
+  const me = reg.sessionUserId
+  if (!me) return []
+  return reg.mosques.filter((m) => stateOf(m.id)?.members.some((mb) => mb.id === me && mb.active))
+}
+
+export function switchMosque(id: string): Result {
+  const reg = getRegistry()
+  if (!reg.sessionUserId) return fail("Masuk dulu.")
+  if (!myMosques().some((m) => m.id === id)) return fail("Anda bukan anggota aktif masjid itu.")
+  patchRegistry({ activeMosqueId: id })
+  loadActive(id)
+  return { ok: true }
+}
+
+export function createMosque(input: { name: string; address: string }): Result {
+  const s = read()
+  const me = meOf(s)
+  if (!me) return fail("Masuk dulu.")
+  const name = input.name.trim()
+  if (!name) return fail("Isi nama masjid.")
+  const reg = getRegistry()
+  const id = slug(name, reg.mosques.map((m) => m.id))
+  const owner: Member = { id: me.id, name: me.name, email: me.email, role: "ketua", active: true, joinedAt: DEMO_TODAY }
+  const fresh = buildBlankMosque({ name, address: input.address.trim() }, owner)
+  fresh.audit = [{ id: `a${Date.now()}`, at: now(), user: `${me.name} · ${ROLE_INFO.ketua.label}`, action: "Membuat masjid", after: name }]
+  saveMosque(id, fresh)
+  patchRegistry({ mosques: [...reg.mosques, { id, name }], activeMosqueId: id })
+  loadActive(id)
+  return { ok: true }
+}
+
+/** Menghapus seluruh data di perangkat ini dan kembali ke data demo awal (keluar dari akun). */
 export function resetDemo() {
-  write(buildSeed())
+  resetWorkspaceStorage()
+  loadActive(getRegistry().activeMosqueId)
+}
+
+const MIN_PASSWORD = 8
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export function changeOwnPassword(current: string, next: string): Result {
+  const s = read()
+  const reg = getRegistry()
+  const cred = reg.credentials.find((c) => c.userId === s.userId)
+  if (!cred) return fail("Akun tidak ditemukan.")
+  if (cred.hash !== hashPassword(current, cred.salt)) return fail("Kata sandi saat ini salah.")
+  if (next.length < MIN_PASSWORD) return fail(`Kata sandi baru minimal ${MIN_PASSWORD} karakter.`)
+  if (next === current) return fail("Kata sandi baru harus berbeda.")
+  const salt = newSalt()
+  patchRegistry({ credentials: reg.credentials.map((c) => (c.userId === s.userId ? { ...c, salt, hash: hashPassword(next, salt) } : c)) })
+  write({ ...s, audit: [audit(s, { action: "Mengubah kata sandi akun" }), ...s.audit] })
+  return { ok: true }
+}
+
+/* ------------------------------------------------------------------ */
+/* Anggota pengurus (hanya Ketua DKM)                                  */
+/* ------------------------------------------------------------------ */
+
+export interface NewMember { name: string; email: string; role: Role; password: string }
+
+export function addMember(input: NewMember): Result {
+  const s = read()
+  if (!can(s.role, "pengurus")) return fail("Hanya Ketua DKM yang dapat mengelola pengurus.")
+  const name = input.name.trim()
+  const email = normalizeEmail(input.email)
+  if (!name) return fail("Isi nama pengurus.")
+  if (!EMAIL_RE.test(email)) return fail("Isi alamat email yang valid.")
+  if (s.members.some((m) => m.email === email)) return fail("Email itu sudah terdaftar di masjid ini.")
+  const reg = getRegistry()
+  let cred: Credential | undefined = reg.credentials.find((c) => c.email === email)
+  if (!cred) {
+    if (input.password.length < MIN_PASSWORD) return fail(`Kata sandi sementara minimal ${MIN_PASSWORD} karakter.`)
+    const salt = newSalt()
+    cred = { userId: `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, email, salt, hash: hashPassword(input.password, salt) }
+    patchRegistry({ credentials: [...reg.credentials, cred] })
+  }
+  const member: Member = { id: cred.userId, name, email, role: input.role, active: true, joinedAt: DEMO_TODAY }
+  write({
+    ...s, members: [...s.members, member],
+    audit: [audit(s, { action: "Menambah pengurus", after: `${name} · ${ROLE_INFO[input.role].label}` }), ...s.audit],
+  })
+  return { ok: true }
+}
+
+function memberGuard(id: string): { s: DemoState; target: Member } | string {
+  const s = read()
+  if (!can(s.role, "pengurus")) return "Hanya Ketua DKM yang dapat mengelola pengurus."
+  const target = s.members.find((m) => m.id === id)
+  if (!target) return "Pengurus tidak ditemukan."
+  if (target.id === s.userId) return "Anda tidak dapat mengubah akun Anda sendiri di sini."
+  return { s, target }
+}
+
+export function setMemberRole(id: string, role: Role): Result {
+  const g = memberGuard(id)
+  if (typeof g === "string") return fail(g)
+  const { s, target } = g
+  if (target.role === role) return fail("Peran sama dengan sebelumnya.")
+  write({
+    ...s, members: s.members.map((m) => (m.id === id ? { ...m, role } : m)),
+    audit: [audit(s, { action: "Mengubah hak akses", before: `${target.name} · ${ROLE_INFO[target.role].label}`, after: `${target.name} · ${ROLE_INFO[role].label}` }), ...s.audit],
+  })
+  return { ok: true }
+}
+
+export function setMemberActive(id: string, active: boolean): Result {
+  const g = memberGuard(id)
+  if (typeof g === "string") return fail(g)
+  const { s, target } = g
+  if (target.active === active) return fail("Status sama dengan sebelumnya.")
+  write({
+    ...s, members: s.members.map((m) => (m.id === id ? { ...m, active } : m)),
+    audit: [audit(s, { action: "Mengubah hak akses", before: `${target.name}: ${target.active ? "aktif" : "nonaktif"}`, after: `${target.name}: ${active ? "aktif" : "nonaktif"}` }), ...s.audit],
+  })
+  return { ok: true }
+}
+
+export function resetMemberPassword(id: string, password: string): Result {
+  const g = memberGuard(id)
+  if (typeof g === "string") return fail(g)
+  const { s, target } = g
+  if (password.length < MIN_PASSWORD) return fail(`Kata sandi sementara minimal ${MIN_PASSWORD} karakter.`)
+  const reg = getRegistry()
+  if (!reg.credentials.some((c) => c.userId === id)) return fail("Akun belum punya kredensial masuk.")
+  const salt = newSalt()
+  patchRegistry({ credentials: reg.credentials.map((c) => (c.userId === id ? { ...c, salt, hash: hashPassword(password, salt) } : c)) })
+  write({ ...s, audit: [audit(s, { action: "Mengatur ulang kata sandi pengurus", after: target.name }), ...s.audit] })
+  return { ok: true }
+}
+
+/* ------------------------------------------------------------------ */
+/* Profil masjid                                                       */
+/* ------------------------------------------------------------------ */
+
+export function updateProfile(patch: Partial<MosqueProfile>): Result {
+  const s = read()
+  if (!can(s.role, "pengaturan")) return fail("Hanya Ketua DKM yang dapat mengubah profil masjid.")
+  const next: MosqueProfile = { ...s.profile, ...patch }
+  next.name = next.name.trim()
+  next.address = next.address.trim()
+  next.phone = next.phone?.trim() || undefined
+  next.inspector = next.inspector?.trim() || undefined
+  if (!next.name) return fail("Isi nama masjid.")
+  if (!next.address) return fail("Isi alamat masjid.")
+  const labels: [keyof MosqueProfile, string][] = [["name", "Nama"], ["address", "Alamat"], ["phone", "Telepon"], ["inspector", "Pemeriksa"]]
+  const changed = labels.filter(([k]) => (next[k] ?? "") !== (s.profile[k] ?? ""))
+  const logoChanged = (next.logo ?? "") !== (s.profile.logo ?? "")
+  if (!changed.length && !logoChanged) return fail("Tidak ada yang berubah.")
+  const before = changed.map(([k, l]) => `${l}: ${s.profile[k] || "—"}`)
+  const after = changed.map(([k, l]) => `${l}: ${next[k] || "—"}`)
+  if (logoChanged) {
+    before.push(`Logo: ${s.profile.logo ? "ada" : "belum ada"}`)
+    after.push(`Logo: ${next.logo ? "diganti" : "dihapus"}`)
+  }
+  write({ ...s, profile: next, audit: [audit(s, { action: "Mengubah profil masjid", before: before.join("; "), after: after.join("; ") }), ...s.audit] })
+  if (next.name !== s.profile.name) {
+    const reg = getRegistry()
+    patchRegistry({ mosques: reg.mosques.map((m) => (m.id === reg.activeMosqueId ? { ...m, name: next.name } : m)) })
+  }
+  return { ok: true }
+}
+
+/* ------------------------------------------------------------------ */
+/* Anggaran                                                            */
+/* ------------------------------------------------------------------ */
+
+const PERIOD_LABEL: Record<Budget["period"], string> = { bulan: "per bulan", tahun: "per tahun" }
+
+export function saveBudget(input: { id?: string; categoryId: string; period: Budget["period"]; amount: number }, note?: string): Result {
+  const s = read()
+  if (!can(s.role, "pengaturan")) return fail("Hanya Ketua DKM yang dapat mengatur anggaran.")
+  const cat = s.categories.find((c) => c.id === input.categoryId)
+  if (!cat || cat.type !== "expense") return fail("Pilih kategori pengeluaran.")
+  if (!Number.isSafeInteger(input.amount) || input.amount <= 0) return fail("Isi anggaran dalam rupiah bulat lebih dari Rp0.")
+  if (s.budgets.some((b) => b.id !== input.id && b.categoryId === input.categoryId && b.period === input.period)) {
+    return fail(`Anggaran ${cat.name} ${PERIOD_LABEL[input.period]} sudah ada. Ubah yang sudah ada.`)
+  }
+  const existing = input.id ? s.budgets.find((b) => b.id === input.id) : undefined
+  const budget: Budget = { id: existing?.id ?? `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, categoryId: input.categoryId, period: input.period, amount: input.amount }
+  write({
+    ...s, budgets: existing ? s.budgets.map((b) => (b.id === existing.id ? budget : b)) : [...s.budgets, budget],
+    audit: [audit(s, {
+      action: existing ? "Mengubah anggaran" : "Membuat anggaran",
+      before: existing ? `${cat.name} ${PERIOD_LABEL[existing.period]}: ${rupiah(existing.amount)}` : undefined,
+      after: `${cat.name} ${PERIOD_LABEL[budget.period]}: ${rupiah(budget.amount)}`,
+      reason: note?.trim() || undefined,
+    }), ...s.audit],
+  })
+  return { ok: true }
+}
+
+export function deleteBudget(id: string, note?: string): Result {
+  const s = read()
+  if (!can(s.role, "pengaturan")) return fail("Hanya Ketua DKM yang dapat mengatur anggaran.")
+  const b = s.budgets.find((x) => x.id === id)
+  if (!b) return fail("Anggaran tidak ditemukan.")
+  write({
+    ...s, budgets: s.budgets.filter((x) => x.id !== id),
+    audit: [audit(s, { action: "Menghapus anggaran", before: `${categoryName(b.categoryId)} ${PERIOD_LABEL[b.period]}: ${rupiah(b.amount)}`, reason: note?.trim() || undefined }), ...s.audit],
+  })
+  return { ok: true }
+}
+
+/* ------------------------------------------------------------------ */
+/* Impor transaksi lama (Excel / CSV)                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Baris impor sudah dibersihkan dan divalidasi UI, tetapi divalidasi ulang di sini seperti di server.
+ * Transaksi impor adalah catatan historis: langsung "disetujui", ditandai `imported`, tanpa bukti wajib.
+ * Saldo akhir kas dan dana tidak boleh negatif; selebihnya aturan yang sama dengan pencatatan biasa.
+ */
+export function importTransactions(rows: NewTransaction[], fileName: string): { ok: true; count: number } | { ok: false; error: string } {
+  const s = read()
+  if (!can(s.role, "tulis")) return fail("Peran Anda tidak dapat mengimpor transaksi.")
+  if (!rows.length) return fail("Tidak ada baris yang bisa diimpor.")
+  for (const [i, row] of rows.entries()) {
+    if (row.type === "transfer") return fail(`Baris ${i + 1}: transfer tidak bisa diimpor.`)
+    const errs = validateTransaction(row, s.transactions, { skipBalance: true })
+    const first = Object.values(errs)[0]
+    if (first) return fail(`Baris ${i + 1}: ${first}`)
+  }
+  const counters = new Map<string, number>()
+  const created: Transaction[] = []
+  let seq = s.seq
+  const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date))
+  for (const row of sorted) {
+    seq += 1
+    const prefix = row.type === "income" ? "PM" : "PK"
+    const ym = row.date.slice(2, 4) + row.date.slice(5, 7)
+    const key = `${prefix}-${ym}`
+    const used = counters.get(key) ?? s.transactions.filter((t) => t.number.startsWith(key)).length
+    counters.set(key, used + 1)
+    created.push({
+      id: `t${seq}`,
+      number: `${key}-${String(used + 1).padStart(3, "0")}`,
+      date: row.date,
+      type: row.type,
+      amount: row.amount,
+      accountId: row.accountId,
+      fundId: row.fundId,
+      categoryId: row.categoryId,
+      description: row.description.trim() || defaultDescription(row),
+      counterparty: row.counterparty?.trim() || undefined,
+      method: row.method,
+      status: "disetujui",
+      proofs: [],
+      createdBy: currentUser(s),
+      createdAt: now(),
+      visibility: row.visibility ?? "samar",
+      imported: true,
+    })
+  }
+  const next = [...s.transactions, ...created]
+  for (const accId of new Set(created.map((t) => t.accountId))) {
+    const bal = accountBalance(next, accId)
+    if (bal < 0) return fail(`Saldo ${accountName(accId)} akan menjadi ${rupiah(bal)}. Tambahkan baris saldo awal (pemasukan) di berkas, lalu impor lagi.`)
+  }
+  for (const fId of new Set(created.map((t) => t.fundId).filter((f): f is string => !!f))) {
+    const bal = fundBalance(next, fId)
+    if (bal < 0) return fail(`Saldo ${fundName(fId)} akan menjadi ${rupiah(bal)}. Tambahkan baris saldo awal (pemasukan) untuk dana ini di berkas, lalu impor lagi.`)
+  }
+  const income = created.filter((t) => t.type === "income").reduce((n, t) => n + t.amount, 0)
+  const expense = created.filter((t) => t.type === "expense").reduce((n, t) => n + t.amount, 0)
+  write({
+    ...s, seq, transactions: next,
+    audit: [audit(s, {
+      action: "Mengimpor transaksi",
+      after: `${created.length} transaksi dari ${fileName} · masuk ${rupiah(income)}, keluar ${rupiah(expense)}`,
+    }), ...s.audit],
+  })
+  return { ok: true, count: created.length }
 }
 
 /* ------------------------------------------------------------------ */
@@ -299,7 +689,7 @@ export function statusLabel(status: Transaction["status"]) {
 /* ------------------------------------------------------------------ */
 
 type Result = { ok: true } | { ok: false; error: string }
-const fail = (error: string): Result => ({ ok: false, error })
+const fail = (error: string) => ({ ok: false as const, error })
 
 function slug(name: string, taken: string[]) {
   const base = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item"
@@ -478,6 +868,11 @@ export function editTransaction(id: string, edit: TxEdit, reason: string): Resul
     next.visibility = edit.visibility
   }
   if (!before.length) return fail("Tidak ada yang berubah.")
+  if (tx.status === "disetujui" && next.fundId !== tx.fundId) {
+    const after = s.transactions.map((t) => (t.id === id ? next : t))
+    const blocked = [tx.fundId, next.fundId].filter((f): f is string => !!f).find((f) => fundBalance(after, f) < 0)
+    if (blocked) return fail(`Saldo ${fundName(blocked)} akan menjadi ${rupiah(fundBalance(after, blocked))}. Pindah dana dibatalkan.`)
+  }
 
   const only = before.length === 1 ? before[0].split(":")[0] : ""
   const action = only === "Kategori" ? "Mengubah kategori transaksi" : only === "Jenis dana" ? "Mengubah jenis dana transaksi" : only === "Tampilan publik" ? "Mengubah tampilan publik" : "Mengedit transaksi"
@@ -524,10 +919,20 @@ export function exportBackup() {
 export function importBackup(json: string): Result {
   let data: { app?: string; state?: DemoState }
   try { data = JSON.parse(json) } catch { return fail("Berkas bukan cadangan MasjidKu yang valid.") }
-  const st = data.state
-  if (data.app !== "masjidku" || !st || st.version !== SEED.version) return fail("Cadangan ini dari versi lain atau rusak.")
-  if (![st.accounts, st.funds, st.categories, st.transactions, st.audit].every(Array.isArray) || !st.settings) return fail("Isi cadangan tidak lengkap.")
+  if (data.app !== "masjidku") return fail("Berkas bukan cadangan MasjidKu yang valid.")
+  // migrateState menerima cadangan versi 2 dan 3; selain itu dianggap dari versi lain atau rusak
+  const st = migrateState(data.state)
+  if (!st) return fail("Cadangan ini dari versi lain, rusak, atau isinya tidak lengkap.")
   const s = read()
-  write({ ...st, role: s.role, audit: [audit(s, { action: "Memulihkan cadangan data", after: `${st.transactions.length} transaksi` }), ...st.audit] })
+  if (!can(s.role, "pengaturan")) return fail("Hanya Ketua DKM yang dapat memulihkan cadangan.")
+  // Keanggotaan dan akun masuk dikelola langsung, bukan dari cadangan: memulihkan tidak boleh mengunci siapa pun.
+  write({
+    ...st, role: s.role, userId: s.userId, members: s.members,
+    audit: [audit(s, { action: "Memulihkan cadangan data", after: `${st.transactions.length} transaksi` }), ...st.audit],
+  })
+  const reg = getRegistry()
+  if (st.profile.name !== reg.mosques.find((m) => m.id === reg.activeMosqueId)?.name) {
+    patchRegistry({ mosques: reg.mosques.map((m) => (m.id === reg.activeMosqueId ? { ...m, name: st.profile.name } : m)) })
+  }
   return { ok: true }
 }

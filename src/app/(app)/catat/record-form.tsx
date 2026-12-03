@@ -3,7 +3,7 @@
 import { txHref } from "@/lib/routes"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useRef, useState } from "react"
-import { ArrowDownLeft, ArrowsLeftRight, ArrowUpRight, CaretDown, Clock, Info } from "@phosphor-icons/react/ssr"
+import { ArrowDownLeft, ArrowsLeftRight, ArrowUpRight, CaretDown, Clock, Info, Target } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { DateField } from "@/components/app/date-field"
@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { DEMO_TODAY, METHODS } from "@/lib/demo-data"
 import { formatDigits, longDate, parseDigits, rupiah, shortDate } from "@/lib/format"
-import { accountBalance } from "@/lib/ledger"
+import { accountBalance, budgetSpent } from "@/lib/ledger"
 import { setNavDirection, shakeInvalid } from "@/lib/motion"
 import {
   type FieldErrors, type NewTransaction, accountName, addTransaction, categoryName, fundName,
@@ -92,7 +92,7 @@ function methodFor(accountId: string, accounts: Account[]): PaymentMethod {
 export function RecordForm() {
   const router = useRouter()
   const params = useSearchParams()
-  const { transactions, accounts: allAccounts, funds: allFunds, categories: allCategories, settings } = useDemo()
+  const { transactions, accounts: allAccounts, funds: allFunds, categories: allCategories, settings, budgets } = useDemo()
   const accounts = allAccounts.filter((a) => !a.archived)
   const funds = allFunds.filter((f) => !f.archived)
 
@@ -102,8 +102,8 @@ export function RecordForm() {
   const [categoryId, setCategoryId] = useState("")
   const [fundId, setFundId] = useState("")
   const [fundTouched, setFundTouched] = useState(false)
-  const [accountId, setAccountId] = useState("kas")
-  const [toAccountId, setToAccountId] = useState("bsi")
+  const [accountId, setAccountId] = useState(() => accounts[0]?.id ?? "")
+  const [toAccountId, setToAccountId] = useState(() => accounts[1]?.id ?? accounts[0]?.id ?? "")
   const [method, setMethod] = useState<PaymentMethod>("tunai")
   const [methodTouched, setMethodTouched] = useState(false)
   const [counterparty, setCounterparty] = useState("")
@@ -136,6 +136,19 @@ export function RecordForm() {
     counterparty: type === "transfer" ? undefined : counterparty,
   }
   const approval = needsApproval(input)
+
+  // Peringatan anggaran (tidak menghalangi): anggaran kategori ini yang akan hampir habis atau terlewati
+  const budgetWarnings =
+    type === "expense" && categoryId && date
+      ? budgets
+          .filter((b) => b.categoryId === categoryId)
+          .map((b) => {
+            const spent = budgetSpent(transactions, categoryId, b.period, date)
+            const after = spent + amount
+            return { b, spent, after, pct: after / b.amount }
+          })
+          .filter((x) => x.pct >= 0.8)
+      : []
 
   function clearError(field: keyof NewTransaction) {
     if (!errors[field]) return
@@ -325,6 +338,18 @@ export function RecordForm() {
             }
           />
         )}
+
+        {budgetWarnings.map(({ b, spent, after, pct }) => (
+          <p key={b.id} role="status" className="flex gap-3 rounded-xl bg-warning-surface px-4 py-3 text-sm text-pretty">
+            <Target className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+            <span>
+              Anggaran {categoryName(categoryId)} {b.period === "bulan" ? "bulan ini" : "tahun ini"} {rupiah(b.amount)}, terpakai {rupiah(spent)}.{" "}
+              {pct > 1
+                ? <strong>Pengeluaran ini membuatnya terlewati {rupiah(after - b.amount)}.</strong>
+                : <>Setelah pengeluaran ini terpakai {Math.round(pct * 100)}%.</>}
+            </span>
+          </p>
+        ))}
 
         <Field
           id="f-account"

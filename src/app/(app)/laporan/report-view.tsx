@@ -4,26 +4,29 @@ import { useState } from "react"
 import Link from "next/link"
 import { CaretLeft as ChevronLeft, CaretRight as ChevronRight, FileCsv, FileXls as FileSpreadsheet, Printer } from "@phosphor-icons/react/ssr"
 import { CashflowChart, CategoryBars } from "@/components/app/charts"
-import { Mascot } from "@/components/app/mascot"
+import { Letterhead, SignatureBlock } from "@/components/app/mosque-logo"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { PageHeader } from "@/components/app/page-header"
 import { RollingNumber } from "@/components/app/rolling-number"
 import { Button } from "@/components/ui/button"
-import { DEMO_TODAY, MOSQUE, USERS } from "@/lib/demo-data"
+import { DEMO_TODAY } from "@/lib/demo-data"
 import { type Cell, downloadCsv as saveCsv, downloadXlsx } from "@/lib/export"
 import { longDate, monthLabel, monthShort, rupiah, shiftMonth, shortDate } from "@/lib/format"
 import {
   accountMovement, byCategory, flows, fundMovement, isPosted, monthRange, prevDay, totalBalance, yearRange,
 } from "@/lib/ledger"
-import { accountName, categoryName, fundName, useDemo } from "@/lib/store"
+import { accountName, categoryName, fundName, signatories, useDemo } from "@/lib/store"
 import { cn } from "@/lib/utils"
+import { SpecialReport } from "./special-report"
 
 const FIRST_MONTH = "2026-06"
 const CURRENT_MONTH = DEMO_TODAY.slice(0, 7)
 
 export function ReportView() {
-  const { transactions, funds: fundList, accounts: accountList, reconciliations } = useDemo()
-  const [mode, setMode] = useState<"bulan" | "tahun">("bulan")
+  const state = useDemo()
+  const { transactions, funds: fundList, accounts: accountList, reconciliations, profile } = state
+  const sign = signatories(state)
+  const [mode, setMode] = useState<"bulan" | "tahun" | "khusus">("bulan")
   const [month, setMonth] = useState(CURRENT_MONTH)
   const year = Number(DEMO_TODAY.slice(0, 4))
 
@@ -69,17 +72,15 @@ export function ReportView() {
   }
 
   function downloadReportXlsx() {
-    const bendahara = USERS.bendahara.split(" · ")[0]
-    const ketua = USERS.ketua.split(" · ")[0]
     downloadXlsx(`laporan-keuangan-${periodName}`, [
       {
         name: "Ringkasan", widths: [34, 20],
         rows: [
-          [H(MOSQUE.name)], [MOSQUE.address], [H(`Laporan Keuangan · ${label}`)], [`Dibuat ${longDate(DEMO_TODAY)}`], [],
+          [H(profile.name)], [profile.address], [H(`Laporan Keuangan · ${label}`)], [`Dibuat ${longDate(DEMO_TODAY)}`], [],
           [H("Saldo awal periode"), opening], ["Total pemasukan", income], ["Total pengeluaran", expense],
           ["Total transfer masuk", transferTotal], ["Total transfer keluar", transferTotal],
           [H("Saldo akhir periode"), { v: closing, b: true }], [],
-          ["Bendahara", bendahara], ["Ketua / pemeriksa", ketua],
+          ["Bendahara", sign.bendahara], ["Ketua DKM", sign.ketua], ...(sign.inspector ? [["Pemeriksa", sign.inspector] as Cell[]] : []),
         ],
       },
       {
@@ -104,37 +105,46 @@ export function ReportView() {
     ])
   }
 
+  const modeChoice = (
+    <ChoiceGroup
+      name="mode"
+      legend="Jenis laporan"
+      hideLegend
+      variant="segment"
+      value={mode}
+      onChange={setMode}
+      options={[
+        { value: "bulan", label: "Bulanan" },
+        { value: "tahun", label: "Tahunan" },
+        { value: "khusus", label: "Khusus" },
+      ]}
+    />
+  )
+
+  if (mode === "khusus") {
+    return (
+      <>
+        <PageHeader title="Laporan" subtitle="Ramadan, zakat, wakaf" />
+        <div data-print-hide className="px-4 pt-2">{modeChoice}</div>
+        <SpecialReport />
+      </>
+    )
+  }
+
   return (
     <>
       <PageHeader title="Laporan" subtitle={label} />
 
       {/* Kop laporan khusus cetak */}
       <div className="hidden px-4 print:block">
-        <div className="flex items-center gap-3 border-b pb-3">
-          <Mascot pose="wave" animated={false} className="size-14 text-foreground" />
-          <div>
-            <p className="text-lg font-semibold">{MOSQUE.name}</p>
-            <p className="text-sm">{MOSQUE.address}</p>
-          </div>
-        </div>
+        <Letterhead profile={profile} />
         <p className="mt-3 text-base font-semibold">Laporan Keuangan · {label}</p>
         <p className="text-xs">Periode {longDate(range.from)} – {longDate(range.to)} · Dibuat {longDate(DEMO_TODAY)}</p>
       </div>
 
       <div className="flex flex-col gap-4 px-4 pt-2">
         <div data-print-hide className="flex flex-col gap-3">
-          <ChoiceGroup
-            name="mode"
-            legend="Jenis laporan"
-            hideLegend
-            variant="segment"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "bulan", label: "Bulanan" },
-              { value: "tahun", label: "Tahunan" },
-            ]}
-          />
+          {modeChoice}
           {mode === "bulan" && (
             <div className="flex items-center justify-between rounded-xl bg-card ring-1 ring-foreground/5">
               <Button
@@ -314,10 +324,7 @@ export function ReportView() {
               ))}
             </tbody>
           </table>
-          <div className="mt-10 grid grid-cols-2 gap-8 text-center text-sm">
-            <div><p>Bendahara</p><p className="mt-14 border-t pt-1">{USERS.bendahara.split(" · ")[0]}</p></div>
-            <div><p>Ketua DKM / pemeriksa</p><p className="mt-14 border-t pt-1">{USERS.ketua.split(" · ")[0]}</p></div>
-          </div>
+          <SignatureBlock bendahara={sign.bendahara} ketua={sign.ketua} inspector={sign.inspector} />
         </section>
 
         <div data-print-hide className="grid grid-cols-3 gap-2">

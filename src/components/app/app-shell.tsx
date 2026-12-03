@@ -3,12 +3,12 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Suspense, useEffect, ViewTransition } from "react"
-import { ChartBar as ChartColumn, DotsThree as Ellipsis, Globe, ClockCounterClockwise as History, House, Bank as Landmark, Paperclip, Plus, Receipt as ReceiptText, ShieldCheck } from "@phosphor-icons/react/ssr"
+import { ChartBar as ChartColumn, DotsThree as Ellipsis, Globe, ClockCounterClockwise as History, House, Bank as Landmark, Paperclip, Plus, Receipt as ReceiptText, ShieldCheck, Target } from "@phosphor-icons/react/ssr"
 import { cn } from "@/lib/utils"
-import { MOSQUE } from "@/lib/demo-data"
-import { can, ROLE_INFO } from "@/lib/permissions"
+import { AuthGate } from "@/components/app/auth-gate"
+import { can, initialsOf, ROLE_INFO } from "@/lib/permissions"
 import { setNavDirection } from "@/lib/motion"
-import { useDemo } from "@/lib/store"
+import { meOf, useDemo } from "@/lib/store"
 import type { Role } from "@/lib/types"
 
 /*
@@ -21,7 +21,9 @@ function mobileNav(role: Role): NavItem[] {
   const center: NavItem =
     role === "ketua"
       ? { href: "/persetujuan", label: "Setujui", icon: ShieldCheck, primary: true }
-      : { href: "/catat", label: "Catat", icon: Plus, primary: true }
+      : role === "pengurus"
+        ? { href: "/kas", label: "Kas", icon: Landmark, primary: true }
+        : { href: "/catat", label: "Catat", icon: Plus, primary: true }
   return [
     { href: "/", label: "Beranda", icon: House },
     { href: "/transaksi", label: "Transaksi", icon: ReceiptText },
@@ -37,6 +39,7 @@ function desktopNav(role: Role): NavItem[] {
     { href: "/transaksi", label: "Transaksi", icon: ReceiptText },
     { href: "/kas", label: "Kas & Dana", icon: Landmark },
     { href: "/laporan", label: "Laporan", icon: ChartColumn },
+    { href: "/anggaran", label: "Anggaran", icon: Target },
     { href: "/bukti", label: "Bukti transaksi", icon: Paperclip },
     { href: "/persetujuan", label: role === "ketua" ? "Persetujuan" : "Status persetujuan", icon: ShieldCheck },
     ...(can(role, "audit") ? [{ href: "/audit", label: "Audit trail", icon: History }] : []),
@@ -49,6 +52,14 @@ function isActive(pathname: string, href: string) {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <AuthGate>
+      <Shell>{children}</Shell>
+    </AuthGate>
+  )
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
       <Suspense fallback={<Sidebar pathname="" />}>
@@ -108,8 +119,9 @@ function RouteTransition({ children }: { children: React.ReactNode }) {
 }
 
 function useShellState() {
-  const { transactions, role } = useDemo()
-  return { role, pending: transactions.filter((t) => t.status === "menunggu").length }
+  const state = useDemo()
+  const { transactions, role, profile } = state
+  return { role, mosqueName: profile.name, initials: initialsOf(meOf(state)?.name ?? ""), pending: transactions.filter((t) => t.status === "menunggu").length }
 }
 
 function SidebarWithPath() {
@@ -121,7 +133,7 @@ function BottomNavWithPath() {
 }
 
 function Sidebar({ pathname }: { pathname: string }) {
-  const { role, pending } = useShellState()
+  const { role, pending, mosqueName, initials } = useShellState()
   return (
     <aside
       data-print-hide
@@ -130,13 +142,13 @@ function Sidebar({ pathname }: { pathname: string }) {
     >
       <div className="px-2">
         <p className="text-xs font-medium text-muted-foreground">Keuangan</p>
-        <p className="text-base font-semibold text-balance">{MOSQUE.name}</p>
+        <p className="text-base font-semibold text-balance">{mosqueName}</p>
         <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground">
-          <span className="font-semibold">{ROLE_INFO[role].initials}</span>
+          <span className="font-semibold">{initials}</span>
           {ROLE_INFO[role].label}
         </p>
       </div>
-      <Link
+      {role !== "pengurus" && <Link
         href={role === "ketua" ? "/persetujuan" : "/catat"}
         transitionTypes={["nav-forward"]} data-nav="forward"
         className="press mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
@@ -146,7 +158,7 @@ function Sidebar({ pathname }: { pathname: string }) {
         {role === "ketua" && pending > 0 && (
           <span key={pending} className="badge-pop rounded-full bg-primary-foreground px-2 text-xs font-semibold text-primary tabular-nums">{pending}</span>
         )}
-      </Link>
+      </Link>}
       <nav aria-label="Menu utama" className="mt-6">
         <ul className="flex flex-col gap-1">
           {desktopNav(role).map((item) => {

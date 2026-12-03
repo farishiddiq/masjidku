@@ -52,6 +52,19 @@ export async function fileToProof(file: File, kind: ProofKind, addedAt: string):
   return { ...base, mime: file.type || "application/octet-stream", size: file.size }
 }
 
+/** Logo masjid: gambar dikecilkan ke 320px dan disimpan sebagai PNG agar latar transparan tetap utuh. */
+export async function fileToLogo(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("Pilih berkas gambar (PNG atau JPG).")
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, 320 / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement("canvas")
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close()
+  return canvas.toDataURL("image/png")
+}
+
 export function downloadProof(p: Proof) {
   if (!p.dataUrl) return
   const a = document.createElement("a")

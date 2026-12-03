@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useState } from "react"
-import { CaretRight as ChevronRight, Globe, ClockCounterClockwise as History, Bank as Landmark, QrCode, ArrowCounterClockwise as RotateCcw, Gear, Paperclip, ShieldCheck, UsersThree } from "@phosphor-icons/react/ssr"
+import { CaretRight as ChevronRight, FileArrowUp, Globe, ClockCounterClockwise as History, Bank as Landmark, Key, QrCode, ArrowCounterClockwise as RotateCcw, Gear, Paperclip, ShieldCheck, SignOut, Swap, Target, UsersThree } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { PageHeader } from "@/components/app/page-header"
@@ -11,18 +11,22 @@ import {
   AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { MOSQUE, USERS } from "@/lib/demo-data"
 import { can, ROLE_INFO } from "@/lib/permissions"
-import { resetDemo, setRole, useDemo } from "@/lib/store"
+import { logout, meOf, myMosques, resetDemo, useDemo } from "@/lib/store"
 import { type ThemePref, useTheme } from "@/lib/theme"
-import type { Role } from "@/lib/types"
+import { ChangePasswordDialog, MosqueSwitcherDialog } from "./account-dialogs"
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
 
 export default function LainnyaPage() {
-  const { role, transactions } = useDemo()
+  const state = useDemo()
+  const { role, transactions, profile } = state
+  const me = meOf(state)
   const { pref, setPref } = useTheme()
   const [resetOpen, setResetOpen] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
+  const [mosqueOpen, setMosqueOpen] = useState(false)
+  const mosqueCount = myMosques().length
   const pending = transactions.filter((t) => t.status === "menunggu").length
 
   const isKetua = can(role, "setujui")
@@ -36,9 +40,11 @@ export default function LainnyaPage() {
       badge: pending,
     },
     ...(can(role, "audit") ? [{ href: "/audit", label: "Audit trail", hint: "Aktivitas bendahara & seluruh perubahan", icon: History }] : []),
+    { href: "/anggaran", label: "Anggaran", hint: isKetua ? "Atur batas per kategori & pantau pemakaian" : "Pemakaian anggaran per kategori", icon: Target },
+    ...(can(role, "tulis") ? [{ href: "/impor", label: "Impor transaksi lama", hint: "Dari Excel atau CSV", icon: FileArrowUp }] : []),
     { href: "/bukti", label: "Bukti transaksi", hint: "Foto kuitansi, nota, dan dokumen", icon: Paperclip },
-    { href: "/pengaturan", label: "Pengaturan", hint: isKetua ? "Batas persetujuan, pengingat, cadangan" : "Aturan berlaku & cadangan data", icon: Gear },
-    { href: "/peran", label: "Peran & hak akses", hint: isKetua ? "Hak akses & anggota pengurus" : "Apa yang dapat Anda lakukan", icon: UsersThree },
+    { href: "/pengaturan", label: "Pengaturan", hint: isKetua ? "Profil masjid, batas persetujuan, cadangan" : "Profil, aturan berlaku & cadangan data", icon: Gear },
+    { href: "/peran", label: isKetua ? "Pengurus & hak akses" : "Peran & hak akses", hint: isKetua ? "Tambah pengurus, atur peran" : "Apa yang dapat Anda lakukan", icon: UsersThree },
     { href: "/transparansi", label: "QR transparansi", hint: "Cetak untuk papan & kotak infak", icon: QrCode },
     { href: "/publik", label: "Halaman publik", hint: "Tampilan untuk jamaah", icon: Globe },
   ]
@@ -50,9 +56,10 @@ export default function LainnyaPage() {
         <section aria-labelledby="profil" className="rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0 pb-1">
-              <h2 id="profil" className="text-sm text-muted-foreground">{MOSQUE.name}</h2>
-              <p className="mt-0.5 font-semibold">{USERS[role]}</p>
-              <p className="text-xs text-muted-foreground text-pretty">{ROLE_INFO[role].tagline}</p>
+              <h2 id="profil" className="text-sm text-muted-foreground">{profile.name}</h2>
+              <p className="mt-0.5 font-semibold">{me?.name}</p>
+              <p className="text-xs text-muted-foreground text-pretty">{ROLE_INFO[role].label} · {ROLE_INFO[role].tagline}</p>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{me?.email}</p>
             </div>
             {/* Maskot dekoratif; peran sudah dijelaskan teks di sebelahnya. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -65,21 +72,26 @@ export default function LainnyaPage() {
               className="-mt-6 h-32 w-auto shrink-0 select-none drop-shadow-sm"
             />
           </div>
-          <div className="mt-4">
-            <ChoiceGroup<Role>
-              name="peran"
-              legend="Masuk sebagai (demo)"
-              variant="segment"
-              value={role}
-              onChange={(r) => {
-                setRole(r)
-                toast.success(`Sekarang sebagai ${ROLE_INFO[r].label}`, { description: ROLE_INFO[r].tagline })
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={() => setMosqueOpen(true)}>
+              <Swap aria-hidden />
+              {mosqueCount > 1 ? "Ganti masjid" : "Tambah masjid"}
+            </Button>
+            <Button variant="outline" onClick={() => setPasswordOpen(true)}>
+              <Key aria-hidden />
+              Kata sandi
+            </Button>
+            <Button
+              variant="outline"
+              className="col-span-2"
+              onClick={() => {
+                logout()
+                toast.success("Anda telah keluar")
               }}
-              options={[
-                { value: "bendahara", label: "Bendahara" },
-                { value: "ketua", label: "Ketua DKM" },
-              ]}
-            />
+            >
+              <SignOut aria-hidden />
+              Keluar
+            </Button>
           </div>
         </section>
 
@@ -129,7 +141,7 @@ export default function LainnyaPage() {
         <section aria-labelledby="demo" className="flex flex-col gap-3">
           <h2 id="demo" className="text-sm font-semibold">Data demo</h2>
           <p className="text-sm text-muted-foreground text-pretty">
-            Prototipe ini menyimpan data di perangkat Anda. Belum terhubung ke server.
+            Prototipe ini menyimpan akun dan data di perangkat Anda. Belum terhubung ke server.
           </p>
           <Button variant="outline" onClick={() => setResetOpen(true)} className="w-fit">
             <RotateCcw aria-hidden />
@@ -138,12 +150,15 @@ export default function LainnyaPage() {
         </section>
       </div>
 
+      <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
+      <MosqueSwitcherDialog open={mosqueOpen} onOpenChange={setMosqueOpen} />
+
       <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Reset data demo?</AlertDialogTitle>
             <AlertDialogDescription>
-              Semua transaksi, koreksi, dan rekonsiliasi yang Anda buat di perangkat ini akan hilang dan kembali ke data awal.
+              Semua masjid, akun, transaksi, dan pengaturan yang Anda buat di perangkat ini akan hilang dan kembali ke data awal. Anda akan keluar dari akun.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="grid grid-cols-2 gap-2 sm:flex">

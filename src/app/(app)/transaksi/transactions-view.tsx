@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { DEMO_TODAY, METHODS, MOSQUE } from "@/lib/demo-data"
+import { DEMO_TODAY, METHODS } from "@/lib/demo-data"
+import { Letterhead } from "@/components/app/mosque-logo"
 import { type Cell, downloadCsv, downloadXlsx } from "@/lib/export"
 import { dayDate, longDate } from "@/lib/format"
 import { needsProof } from "@/lib/ledger"
@@ -50,7 +51,7 @@ function matchQuick(t: Transaction, f: QuickFilter) {
 export function TransactionsView() {
   const params = useSearchParams()
   const initial = (QUICK_FILTERS.find((f) => f.id === params.get("filter"))?.id ?? "semua") as QuickFilter
-  const { transactions, accounts: allAccounts, funds: allFunds, categories: allCategories } = useDemo()
+  const { transactions, accounts: allAccounts, funds: allFunds, categories: allCategories, profile } = useDemo()
   const accounts = allAccounts
   const funds = allFunds
   const categories = allCategories
@@ -107,8 +108,7 @@ export function TransactionsView() {
   return (
     <>
       <div className="hidden px-4 pb-2 print:block">
-        <p className="text-lg font-semibold">{MOSQUE.name}</p>
-        <p className="text-sm">{MOSQUE.address}</p>
+        <Letterhead profile={profile} />
         <p className="mt-2 text-base font-semibold">Riwayat transaksi · {filtered.length} transaksi</p>
         <p className="text-xs">Dicetak {longDate(DEMO_TODAY)}</p>
       </div>

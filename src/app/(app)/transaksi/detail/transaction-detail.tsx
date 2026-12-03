@@ -20,7 +20,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { METHODS, MOSQUE } from "@/lib/demo-data"
+import { METHODS } from "@/lib/demo-data"
+import { Letterhead } from "@/components/app/mosque-logo"
 import { dateTime, dayDate, formatDigits, parseDigits, rupiah } from "@/lib/format"
 import { needsProof } from "@/lib/ledger"
 import { shakeInvalid } from "@/lib/motion"
@@ -34,7 +35,7 @@ import { cn } from "@/lib/utils"
 const TYPE_TITLE = { income: "Pemasukan", expense: "Pengeluaran", transfer: "Transfer" }
 
 export function TransactionDetail({ id }: { id: string }) {
-  const { transactions, audit, role, categories, funds } = useDemo()
+  const { transactions, audit, role, categories, funds, profile } = useDemo()
   const canWrite = can(role, "tulis")
   const canDecide = can(role, "setujui")
   const tx = transactions.find((t) => t.id === id)
@@ -74,7 +75,11 @@ export function TransactionDetail({ id }: { id: string }) {
     if (!reason.trim()) errs.reason = "Alasan wajib diisi agar koreksi dapat ditelusuri."
     setFormError(errs)
     if (Object.keys(errs).length) return shakeInvalid()
-    correctTransaction(tx!.id, amount, reason.trim())
+    const res = correctTransaction(tx!.id, amount, reason.trim())
+    if (!res.ok) {
+      setFormError({ amount: res.error })
+      return shakeInvalid()
+    }
     toast.success("Koreksi tersimpan", { description: `${rupiah(tx!.amount)} → ${rupiah(amount)}, tercatat di audit trail.` })
     setCorrectOpen(false)
   }
@@ -112,7 +117,12 @@ export function TransactionDetail({ id }: { id: string }) {
       shakeInvalid()
       return
     }
-    cancelTransaction(tx!.id, reason.trim())
+    const res = cancelTransaction(tx!.id, reason.trim())
+    if (!res.ok) {
+      setFormError({ reason: res.error })
+      shakeInvalid()
+      return
+    }
     toast.success("Transaksi dibatalkan", { description: "Tidak lagi dihitung dalam saldo. Jejaknya tetap tersimpan." })
     setCancelOpen(false)
   }
@@ -121,8 +131,7 @@ export function TransactionDetail({ id }: { id: string }) {
     <>
       <PageHeader title={TYPE_TITLE[tx.type]} subtitle={<span className="tabular-nums">{tx.number}</span>} backHref="/transaksi" />
       <div className="hidden px-4 pb-2 print:block">
-        <p className="text-lg font-semibold">{MOSQUE.name}</p>
-        <p className="text-sm">{MOSQUE.address}</p>
+        <Letterhead profile={profile} />
         <p className="mt-2 text-base font-semibold">Bukti transaksi {tx.number}</p>
       </div>
 
@@ -132,6 +141,9 @@ export function TransactionDetail({ id }: { id: string }) {
           <p className="text-base font-medium text-balance">{tx.description}</p>
           <TxAmount tx={tx} className="text-3xl" />
           <StatusPill status={tx.status} corrected={tx.corrected} />
+          {tx.imported && (
+            <p className="text-xs text-muted-foreground text-pretty">Diimpor dari berkas catatan lama. Bukti belum dilampirkan; bisa ditambahkan kapan saja.</p>
+          )}
         </section>
 
         {tx.status === "menunggu" && (

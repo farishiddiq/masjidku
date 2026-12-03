@@ -3,17 +3,17 @@
 import Link from "next/link"
 import { Crescent, Mascot } from "@/components/app/mascot"
 import { useState } from "react"
-import { ArrowDownLeft, ArrowsLeftRight as ArrowLeftRight, ArrowUpRight, ChartBar as ChartColumn, CheckCircle, CaretRight as ChevronRight, ClockCounterClockwise as History, Clock, Paperclip, Receipt as ReceiptText, Scales, ShieldCheck, Warning } from "@phosphor-icons/react/ssr"
+import { ArrowDownLeft, ArrowsLeftRight as ArrowLeftRight, ArrowUpRight, Bank as Landmark, ChartBar as ChartColumn, CheckCircle, CaretRight as ChevronRight, ClockCounterClockwise as History, Clock, FileArrowUp, Paperclip, Receipt as ReceiptText, Scales, ShieldCheck, Target, Warning } from "@phosphor-icons/react/ssr"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { DateField } from "@/components/app/date-field"
 import { CashflowChart, CategoryBars } from "@/components/app/charts"
 import { RollingNumber } from "@/components/app/rolling-number"
 import { TransactionRow } from "@/components/app/transaction-row"
-import { DEMO_TODAY, MOSQUE, USERS } from "@/lib/demo-data"
+import { DEMO_TODAY } from "@/lib/demo-data"
 import { dateTime, longDate, monthLabel, monthShort, rupiah, shiftMonth, signedRupiah } from "@/lib/format"
-import { accountBalance, addDays, byCategory, flows, fundBalance, monthRange, needsProof, totalBalance } from "@/lib/ledger"
-import { can, ROLE_INFO } from "@/lib/permissions"
-import { useDemo } from "@/lib/store"
+import { accountBalance, addDays, budgetSpent, byCategory, flows, fundBalance, monthRange, needsProof, totalBalance } from "@/lib/ledger"
+import { can, initialsOf } from "@/lib/permissions"
+import { meOf, useDemo } from "@/lib/store"
 import { cn } from "@/lib/utils"
 
 type Period = "hari" | "minggu" | "bulan" | "tahun" | "kustom"
@@ -50,10 +50,20 @@ const QUICK_KETUA = [
   { href: "/audit", label: "Audit trail", icon: History },
 ]
 
+const QUICK_PENGURUS = [
+  { href: "/transaksi", label: "Transaksi", icon: ReceiptText },
+  { href: "/laporan", label: "Laporan", icon: ChartColumn },
+  { href: "/kas", label: "Kas & dana", icon: Landmark },
+  { href: "/anggaran", label: "Anggaran", icon: Target },
+]
+
 export default function DashboardPage() {
-  const { transactions, role, audit, accounts, funds: allFunds, reconciliations, settings } = useDemo()
+  const state = useDemo()
+  const { transactions, role, audit, accounts, funds: allFunds, reconciliations, settings, profile, budgets, categories } = state
+  const me = meOf(state)
   const isKetua = can(role, "setujui")
-  const quick = isKetua ? QUICK_KETUA : QUICK_BENDAHARA
+  const canWrite = can(role, "tulis")
+  const quick = isKetua ? QUICK_KETUA : canWrite ? QUICK_BENDAHARA : QUICK_PENGURUS
   const [period, setPeriod] = useState<Period>("bulan")
   const [custom, setCustom] = useState({ from: addDays(DEMO_TODAY, -29), to: DEMO_TODAY })
   const range = periodRange(period, custom)
@@ -94,8 +104,27 @@ export default function DashboardPage() {
     reminders.push({ id: "menipis", icon: Warning, text: `Saldo menipis: ${lowAccounts.map((a) => a.name).join(", ")}`, href: "/kas" })
   }
 
+  // Anggaran yang sudah mendekati atau melewati batas pada periode berjalan
+  const overBudgets = budgets
+    .map((b) => {
+      const spent = budgetSpent(transactions, b.categoryId, b.period, DEMO_TODAY)
+      return { b, spent, pct: spent / b.amount, name: categories.find((c) => c.id === b.categoryId)?.name ?? b.categoryId }
+    })
+    .filter((x) => x.pct >= 0.8)
+    .sort((a, b) => b.pct - a.pct)
+  for (const x of overBudgets.slice(0, 2)) {
+    reminders.push({
+      id: `anggaran-${x.b.id}`,
+      icon: Target,
+      text: x.pct >= 1
+        ? `Anggaran ${x.name} ${x.b.period === "bulan" ? "bulan ini" : "tahun ini"} terlewati ${rupiah(x.spent - x.b.amount)}`
+        : `Anggaran ${x.name} ${x.b.period === "bulan" ? "bulan ini" : "tahun ini"} sudah ${Math.floor(x.pct * 100)}% terpakai`,
+      href: "/anggaran",
+    })
+  }
+
   const treasurerActivity = [...audit]
-    .filter((a) => a.user === USERS.bendahara)
+    .filter((a) => a.user.endsWith(" · Bendahara"))
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 4)
 
@@ -123,16 +152,16 @@ export default function DashboardPage() {
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-sm text-hero-soft">
               <Crescent className="size-4 shrink-0" />
-              Assalamu&apos;alaikum, {ROLE_INFO[role].label}
+              Assalamu&apos;alaikum, {me?.name ?? "Pengurus"}
             </p>
-            <h1 className="mt-1 truncate text-xl font-semibold">{MOSQUE.name}</h1>
+            <h1 className="mt-1 truncate text-xl font-semibold">{profile.name}</h1>
           </div>
           <Link
             href="/lainnya"
             aria-label="Profil dan pengaturan"
             className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-semibold ring-1 ring-white/25 hover:bg-white/25 focus-visible:ring-3 focus-visible:ring-white focus-visible:outline-none"
           >
-            {ROLE_INFO[role].initials}
+            {initialsOf(me?.name ?? "")}
           </Link>
         </header>
 
@@ -295,7 +324,7 @@ export default function DashboardPage() {
             </ul>
           </section>
         </>
-      ) : (
+      ) : canWrite ? (
         <>
       {/* Semua beres */}
       {pending.length === 0 && missingProof.length === 0 && (
@@ -349,6 +378,28 @@ export default function DashboardPage() {
       )}
 
         </>
+      ) : null}
+
+      {/* Mulai dari sini: masjid baru yang belum punya transaksi */}
+      {transactions.length === 0 && (
+        <section aria-labelledby="mulai-title" className="rounded-2xl bg-card p-5 ring-1 ring-foreground/5">
+          <h2 id="mulai-title" className="text-sm font-semibold">Mulai dari sini</h2>
+          <ol className="mt-3 flex flex-col gap-3 text-sm">
+            {can(role, "pengaturan") && (
+              <li><Link href="/pengaturan" className="font-medium text-primary">Lengkapi profil masjid</Link> — nama, alamat, dan logo untuk kop laporan.</li>
+            )}
+            {can(role, "pengurus") && (
+              <li><Link href="/peran" className="font-medium text-primary">Tambahkan pengurus</Link> — undang bendahara untuk mulai mencatat.</li>
+            )}
+            {canWrite && (
+              <>
+                <li><Link href="/catat?jenis=pemasukan" className="font-medium text-primary">Catat saldo awal</Link> sebagai pemasukan pertama.</li>
+                <li><Link href="/impor" className="inline-flex items-center gap-1.5 font-medium text-primary"><FileArrowUp className="size-4" aria-hidden />Impor catatan lama</Link> dari Excel atau CSV.</li>
+              </>
+            )}
+            {!can(role, "pengaturan") && !can(role, "pengurus") && !canWrite && <li>Belum ada data. Pengurus akan segera mencatat transaksi pertama.</li>}
+          </ol>
+        </section>
       )}
 
       {/* Pengingat */}
