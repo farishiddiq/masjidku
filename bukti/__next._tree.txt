@@ -1,6 +1,6 @@
-:HL["/masjidku/_next/static/chunks/1n_q2g7d8cp-e.css","style"]
+:HL["/masjidku/_next/static/chunks/2vlvxyxjwves_.css","style"]
 :HL["/masjidku/_next/static/media/48eea41d8317494f-s.p.0wiir8udbzjvx.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 3:[["children",{"s":"__PAGE__","h":160}]]
 2:[["children",{"s":"bukti","h":96,"c":"$Q3"}]]
 1:[["children",{"s":"(app)","h":96,"c":"$Q2"}]]
-0:{"b":"BG-ELx6MbmmvM5n9Vt-zF","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"ST6cYlz3XEnHD2YGmrBto","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
