@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation"
 import { Mascot } from "@/components/app/mascot"
 import { useState } from "react"
 import { FileXls, MagnifyingGlass as Search, Printer, SlidersHorizontal, FileCsv, X } from "@phosphor-icons/react/ssr"
+import { ChoiceGroup } from "@/components/app/choice-group"
 import { NativeSelect } from "@/components/app/native-select"
 import { PageHeader } from "@/components/app/page-header"
 import { TransactionRow } from "@/components/app/transaction-row"
@@ -13,20 +14,21 @@ import { Label } from "@/components/ui/label"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { DEMO_TODAY, METHODS, MOSQUE } from "@/lib/demo-data"
 import { type Cell, downloadCsv, downloadXlsx } from "@/lib/export"
-import { dayDate, longDate, rupiah } from "@/lib/format"
+import { dayDate, longDate } from "@/lib/format"
 import { needsProof } from "@/lib/ledger"
 import { accountName, categoryName, fundName, statusLabel, useDemo } from "@/lib/store"
 import type { Transaction } from "@/lib/types"
-import { cn } from "@/lib/utils"
 
 const QUICK_FILTERS = [
   { id: "semua", label: "Semua" },
-  { id: "pemasukan", label: "Pemasukan" },
-  { id: "pengeluaran", label: "Pengeluaran" },
+  { id: "pemasukan", label: "Masuk" },
+  { id: "pengeluaran", label: "Keluar" },
   { id: "transfer", label: "Transfer" },
-  { id: "menunggu", label: "Menunggu" },
+  { id: "menunggu", label: "Menunggu persetujuan" },
   { id: "tanpa-bukti", label: "Tanpa bukti" },
 ] as const
+/** Tiga baris pertama tampil sebagai pilihan utama; sisanya hanya muncul saat dibuka dari Dashboard. */
+const MAIN_FILTERS = QUICK_FILTERS.slice(0, 4)
 type QuickFilter = (typeof QUICK_FILTERS)[number]["id"]
 
 type Advanced = { fund: string; account: string; category: string; method: string; status: string; proof: string; from: string; to: string }
@@ -140,25 +142,26 @@ export function TransactionsView() {
           />
         </div>
 
-        <div className="-mx-4 overflow-x-auto px-4 scrollbar-none">
-          <div role="radiogroup" aria-label="Jenis transaksi" className="flex w-max gap-2">
-            {QUICK_FILTERS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="radio"
-                aria-checked={quick === f.id}
-                onClick={() => setQuick(f.id)}
-                className={cn(
-                  "min-h-11 rounded-full border border-input bg-card px-4 text-sm font-medium whitespace-nowrap focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none",
-                  quick === f.id && "border-primary bg-accent text-accent-foreground",
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <ChoiceGroup<QuickFilter>
+          name="jenis-filter"
+          legend="Jenis transaksi"
+          hideLegend
+          variant="segment"
+          value={quick}
+          onChange={setQuick}
+          options={MAIN_FILTERS.map((f) => ({ value: f.id, label: f.label }))}
+        />
+        {(quick === "menunggu" || quick === "tanpa-bukti") && (
+          <button
+            type="button"
+            onClick={() => setQuick("semua")}
+            aria-label={`Hapus filter ${QUICK_FILTERS.find((f) => f.id === quick)?.label}`}
+            className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-primary bg-accent px-4 text-sm font-medium text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {QUICK_FILTERS.find((f) => f.id === quick)?.label}
+            <X className="size-4" aria-hidden />
+          </button>
+        )}
       </div>
 
       <div className="mt-4 flex flex-col gap-4 px-4">
@@ -170,38 +173,29 @@ export function TransactionsView() {
             <Button variant="outline" onClick={resetAll}>Hapus semua filter</Button>
           </div>
         ) : (
-          groups.map((g) => {
-            const dayNet = g.items.reduce(
-              (s, t) => (t.status !== "disetujui" ? s : t.type === "income" ? s + t.amount : t.type === "expense" ? s - t.amount : s),
-              0,
-            )
-            return (
-              <section key={g.date} aria-label={dayDate(g.date)}>
-                <div className="mb-1.5 flex items-baseline justify-between px-1 text-xs text-muted-foreground">
-                  <h2 className="font-medium">{dayDate(g.date)}</h2>
-                  {dayNet !== 0 && <span className="tabular-nums">{dayNet > 0 ? "+" : "-"}{rupiah(Math.abs(dayNet))}</span>}
-                </div>
-                <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/5">
-                  {g.items.map((tx) => (
-                    <TransactionRow key={tx.id} tx={tx} showDate={false} />
-                  ))}
-                </ul>
-              </section>
-            )
-          })
+          groups.map((g) => (
+            <section key={g.date} aria-label={dayDate(g.date)}>
+              <h2 className="mb-1.5 px-1 text-xs font-medium text-muted-foreground">{dayDate(g.date)}</h2>
+              <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/5">
+                {g.items.map((tx) => (
+                  <TransactionRow key={tx.id} tx={tx} showDate={false} withFund={false} />
+                ))}
+              </ul>
+            </section>
+          ))
         )}
 
         {filtered.length > 0 && (
-          <div data-print-hide className="grid grid-cols-3 gap-2">
-            <Button variant="outline" onClick={() => downloadXlsx(exportName, [{ name: "Transaksi", rows: exportRows(), widths: [16, 12, 12, 18, 18, 16, 16, 36, 20, 14, 18, 8, 14, 14, 14] }])}>
+          <div data-print-hide className="flex items-center justify-center gap-1">
+            <Button variant="ghost" size="sm" onClick={() => downloadXlsx(exportName, [{ name: "Transaksi", rows: exportRows(), widths: [16, 12, 12, 18, 18, 16, 16, 36, 20, 14, 18, 8, 14, 14, 14] }])}>
               <FileXls aria-hidden />
               Excel
             </Button>
-            <Button variant="outline" onClick={() => downloadCsv(exportName, exportRows())}>
+            <Button variant="ghost" size="sm" onClick={() => downloadCsv(exportName, exportRows())}>
               <FileCsv aria-hidden />
               CSV
             </Button>
-            <Button variant="outline" onClick={() => window.print()}>
+            <Button variant="ghost" size="sm" onClick={() => window.print()}>
               <Printer aria-hidden />
               Cetak
             </Button>

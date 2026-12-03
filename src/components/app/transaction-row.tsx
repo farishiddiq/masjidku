@@ -44,12 +44,12 @@ export function TxAmount({ tx, className }: { tx: Transaction; className?: strin
   )
 }
 
-export function txSubtitle(tx: Transaction) {
+export function txSubtitle(tx: Transaction, withFund = true) {
   if (tx.type === "transfer") return `${accountName(tx.accountId)} → ${accountName(tx.toAccountId ?? "")}`
-  return `${categoryName(tx.categoryId)} · ${fundName(tx.fundId).replace("Dana ", "")}`
+  return withFund ? `${categoryName(tx.categoryId)} · ${fundName(tx.fundId).replace("Dana ", "")}` : categoryName(tx.categoryId)
 }
 
-export function TransactionRow({ tx, showDate = true }: { tx: Transaction; showDate?: boolean }) {
+export function TransactionRow({ tx, showDate = true, withFund = true }: { tx: Transaction; showDate?: boolean; withFund?: boolean }) {
   const pending = tx.status === "menunggu"
   const missingProof = needsProof(tx)
   return (
@@ -63,7 +63,7 @@ export function TransactionRow({ tx, showDate = true }: { tx: Transaction; showD
           <p className="truncate text-sm font-medium">{tx.description}</p>
           <p className="truncate text-xs text-muted-foreground">
             {showDate && <span className="tabular-nums">{shortDate(tx.date)} · </span>}
-            {txSubtitle(tx)}
+            {txSubtitle(tx, withFund)}
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
