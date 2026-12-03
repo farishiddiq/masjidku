@@ -56,6 +56,7 @@ export function TransactionRow({ tx, showDate = true, withFund = true }: { tx: T
     <li>
       <Link
         href={txHref(tx.id)}
+        transitionTypes={["nav-forward"]} data-nav="forward"
         className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
       >
         <TxIcon type={tx.type} />

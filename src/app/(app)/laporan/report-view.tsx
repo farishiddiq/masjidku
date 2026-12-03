@@ -7,6 +7,7 @@ import { CashflowChart, CategoryBars } from "@/components/app/charts"
 import { Mascot } from "@/components/app/mascot"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { PageHeader } from "@/components/app/page-header"
+import { RollingNumber } from "@/components/app/rolling-number"
 import { Button } from "@/components/ui/button"
 import { DEMO_TODAY, MOSQUE, USERS } from "@/lib/demo-data"
 import { type Cell, downloadCsv as saveCsv, downloadXlsx } from "@/lib/export"
@@ -170,7 +171,7 @@ export function ReportView() {
             <SumRow label="Transfer keluar" value={rupiah(transferTotal)} className="text-muted-foreground" />
             <div className="flex items-baseline justify-between border-t pt-3">
               <dt className="font-medium">Saldo akhir</dt>
-              <dd className="text-xl font-semibold">{rupiah(closing)}</dd>
+              <dd className="text-xl font-semibold"><RollingNumber value={rupiah(closing)} /></dd>
             </div>
           </dl>
           <p className="mt-3 text-xs text-muted-foreground text-pretty">
@@ -345,7 +346,7 @@ function SumRow({ label, value, className }: { label: string; value: string; cla
   return (
     <div className="flex items-baseline justify-between">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className={cn("font-medium", className)}>{value}</dd>
+      <dd className={cn("font-medium", className)}><RollingNumber value={value} /></dd>
     </div>
   )
 }

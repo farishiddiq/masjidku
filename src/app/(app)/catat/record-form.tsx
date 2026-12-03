@@ -9,6 +9,7 @@ import { ChoiceGroup } from "@/components/app/choice-group"
 import { NativeSelect } from "@/components/app/native-select"
 import { ProofList, ProofPicker } from "@/components/app/proofs"
 import { PageHeader } from "@/components/app/page-header"
+import { RollingNumber } from "@/components/app/rolling-number"
 import { Button } from "@/components/ui/button"
 import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -19,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { DEMO_TODAY, METHODS } from "@/lib/demo-data"
 import { formatDigits, longDate, parseDigits, rupiah, shortDate } from "@/lib/format"
 import { accountBalance } from "@/lib/ledger"
+import { setNavDirection, shakeInvalid } from "@/lib/motion"
 import {
   type FieldErrors, type NewTransaction, accountName, addTransaction, categoryName, fundName,
   needsApproval, useDemo, validateTransaction,
@@ -73,6 +75,7 @@ export function RecordForm() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const saving = useRef(false)
+  const formRef = useRef<HTMLFormElement>(null)
 
   const amount = Number(digits || 0)
 
@@ -144,6 +147,7 @@ export function RecordForm() {
       // Tunggu bagian yang tadinya tertutup ter-render sebelum memindahkan fokus
       setTimeout(() => {
         if (target) document.querySelector<HTMLElement>(target)?.focus()
+        shakeInvalid(formRef.current)
       }, 0)
       return
     }
@@ -160,6 +164,7 @@ export function RecordForm() {
       setErrors(result.errors)
       setConfirmOpen(false)
       setSummary("Data berubah sebelum tersimpan. Periksa kembali isian.")
+      shakeInvalid(formRef.current)
       return
     }
     const { tx } = result
@@ -176,7 +181,8 @@ export function RecordForm() {
         action: { label: "Lihat", onClick: () => router.push(txHref(tx.id)) },
       },
     )
-    router.push("/")
+    setNavDirection("back")
+    router.push("/", { transitionTypes: ["nav-back"] })
   }
 
   const available = accountBalance(transactions, accountId)
@@ -186,7 +192,7 @@ export function RecordForm() {
     <>
       <PageHeader title="Catat transaksi" backHref="/" />
 
-      <form data-fullscreen-form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6 px-4 pt-2 pb-[calc(7rem+env(safe-area-inset-bottom))]">
+      <form ref={formRef} data-fullscreen-form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6 px-4 pt-2 pb-[calc(7rem+env(safe-area-inset-bottom))]">
         <ChoiceGroup
           name="jenis"
           legend="Jenis transaksi"
@@ -245,7 +251,7 @@ export function RecordForm() {
                   setDigits(String(amount + v))
                   clearError("amount")
                 }}
-                className="min-h-11 rounded-full bg-muted px-3 text-sm font-medium tabular-nums hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+                className="press min-h-11 rounded-full bg-muted px-3 text-sm font-medium tabular-nums hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
                 aria-label={`Tambah ${rupiah(v)}`}
               >
                 +{v >= 1_000_000 ? `${v / 1_000_000} jt` : `${v / 1_000} rb`}
@@ -368,11 +374,14 @@ export function RecordForm() {
                 ].filter(Boolean).join(" · ")}
               </span>
             </span>
-            <CaretDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", moreOpen && "rotate-180")} aria-hidden />
+            <CaretDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-(--ease-out-soft)", moreOpen && "rotate-180")} aria-hidden />
           </button>
 
-          {moreOpen && (
-            <div id="f-more" className="flex flex-col gap-4 border-t px-4 py-4">
+          {/* Accordion: isi selalu ada di DOM; tertutup = tinggi 0 + inert (tidak bisa difokus/dibaca). */}
+          <div id="f-more" className="collapsible" data-open={moreOpen ? "" : undefined} inert={!moreOpen}>
+            {/* Pembungkus tanpa padding: hanya elemen ber-padding 0 yang bisa menyusut penuh ke 0fr. */}
+            <div>
+            <div className="flex flex-col gap-4 border-t px-4 py-4">
               {type !== "transfer" && (
                 <Field id="f-fund" label="Jenis dana" required error={errors.fundId}>
                   <NativeSelect
@@ -450,7 +459,8 @@ export function RecordForm() {
                 </Field>
               )}
             </div>
-          )}
+            </div>
+          </div>
         </div>
 
         {/* Bukti */}
@@ -468,7 +478,7 @@ export function RecordForm() {
           <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
               <p className="text-xs text-muted-foreground">Total</p>
-              <p className="truncate font-semibold tabular-nums">{rupiah(amount)}</p>
+              <p className="truncate font-semibold"><RollingNumber value={rupiah(amount)} /></p>
             </div>
             <Button type="submit" size="lg" className="flex-1">
               {submitLabel}

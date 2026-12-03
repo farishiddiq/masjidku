@@ -5,6 +5,7 @@ import { Mascot } from "@/components/app/mascot"
 import { CaretLeft as ChevronLeft, CaretRight as ChevronRight, Lock, Printer } from "@phosphor-icons/react/ssr"
 import { CashflowChart, CategoryBars } from "@/components/app/charts"
 import { ChoiceGroup } from "@/components/app/choice-group"
+import { RollingNumber } from "@/components/app/rolling-number"
 import { Button } from "@/components/ui/button"
 import { DEMO_TODAY, MOSQUE } from "@/lib/demo-data"
 import { dateTime, longDate, monthLabel, monthShort, rupiah, shiftMonth, shortDate } from "@/lib/format"
@@ -89,15 +90,15 @@ export function PublicView() {
 
       <section aria-label="Ringkasan" className="mt-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/5">
         <p className="text-sm text-muted-foreground">Saldo keuangan {range.to >= DEMO_TODAY ? "saat ini" : `akhir ${periodLabel}`}</p>
-        <p className="mt-1 text-3xl font-semibold tabular-nums">{rupiah(balance)}</p>
+        <p className="mt-1 text-3xl font-semibold"><RollingNumber value={rupiah(balance)} /></p>
         <dl className="mt-4 grid grid-cols-2 gap-4 border-t pt-4">
           <div>
             <dt className="text-xs text-muted-foreground">Pemasukan</dt>
-            <dd className="text-lg font-semibold text-positive tabular-nums">{rupiah(income)}</dd>
+            <dd className="text-lg font-semibold text-positive"><RollingNumber value={rupiah(income)} /></dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Pengeluaran</dt>
-            <dd className="text-lg font-semibold text-negative tabular-nums">{rupiah(expense)}</dd>
+            <dd className="text-lg font-semibold text-negative"><RollingNumber value={rupiah(expense)} /></dd>
           </div>
         </dl>
       </section>

@@ -2,7 +2,7 @@
 
 import { useTheme } from "@/lib/theme"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { CheckCircle as CircleCheckIcon, Info as InfoIcon, Warning as TriangleAlertIcon, XCircle as OctagonXIcon, CircleNotch as Loader2Icon } from "@phosphor-icons/react/ssr"
+import { Info as InfoIcon, Warning as TriangleAlertIcon, XCircle as OctagonXIcon, CircleNotch as Loader2Icon } from "@phosphor-icons/react/ssr"
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { pref } = useTheme()
@@ -12,8 +12,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme={pref as ToasterProps["theme"]}
       className="toaster group"
       icons={{
+        // Checkmark Draw: lingkaran tergambar, lalu centangnya (pathLength=1 → dasharray cukup 1).
         success: (
-          <CircleCheckIcon className="size-4" />
+          <svg viewBox="0 0 24 24" className="check-draw size-4" aria-hidden>
+            <circle cx="12" cy="12" r="9.5" pathLength={1} />
+            <path d="M8 12.4l2.7 2.7L16 9.6" pathLength={1} />
+          </svg>
         ),
         info: (
           <InfoIcon className="size-4" />

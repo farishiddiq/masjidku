@@ -21,8 +21,9 @@ export function PageHeader({
         {backHref ? (
           <Link
             href={backHref}
+            transitionTypes={["nav-back"]} data-nav="back"
             aria-label="Kembali"
-            className="flex size-11 shrink-0 items-center justify-center rounded-xl text-foreground hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+            className="press flex size-11 shrink-0 items-center justify-center rounded-xl text-foreground hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
           >
             <ChevronLeft className="size-6" aria-hidden />
           </Link>

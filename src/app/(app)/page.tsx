@@ -7,6 +7,7 @@ import { ArrowDownLeft, ArrowsLeftRight as ArrowLeftRight, ArrowUpRight, ChartBa
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { CashflowChart, CategoryBars } from "@/components/app/charts"
 import { Input } from "@/components/ui/input"
+import { RollingNumber } from "@/components/app/rolling-number"
 import { TransactionRow } from "@/components/app/transaction-row"
 import { DEMO_TODAY, MOSQUE, USERS } from "@/lib/demo-data"
 import { dateTime, longDate, monthLabel, monthShort, rupiah, shiftMonth, signedRupiah } from "@/lib/format"
@@ -187,15 +188,15 @@ export default function DashboardPage() {
         <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3">
           <div>
             <dt className="text-xs text-muted-foreground">Pemasukan</dt>
-            <dd className="text-base font-semibold text-positive tabular-nums">{rupiah(income)}</dd>
+            <dd className="text-base font-semibold text-positive"><RollingNumber value={rupiah(income)} /></dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Pengeluaran</dt>
-            <dd className="text-base font-semibold text-negative tabular-nums">{rupiah(expense)}</dd>
+            <dd className="text-base font-semibold text-negative"><RollingNumber value={rupiah(expense)} /></dd>
           </div>
           <div className="col-span-2 flex items-baseline justify-between rounded-xl bg-muted px-3 py-2">
             <dt className="text-xs text-muted-foreground">Selisih bersih</dt>
-            <dd className="text-sm font-semibold tabular-nums">{signedRupiah(net)}</dd>
+            <dd className="text-sm font-semibold"><RollingNumber value={signedRupiah(net)} /></dd>
           </div>
         </dl>
       </section>
@@ -207,12 +208,13 @@ export default function DashboardPage() {
             <li key={q.href}>
               <Link
                 href={q.href}
-                className="flex flex-col items-center gap-2 rounded-2xl bg-card px-1 py-3 text-xs font-medium ring-1 ring-foreground/5 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+                transitionTypes={["nav-forward"]} data-nav="forward"
+                className="press flex flex-col items-center gap-2 rounded-2xl bg-card px-1 py-3 text-xs font-medium ring-1 ring-foreground/5 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <span className="relative flex h-12 w-10 items-center justify-center rounded-t-full rounded-b-lg bg-accent pt-1.5 text-accent-foreground">
                   <q.icon className="size-6" weight="duotone" aria-hidden />
                   {isKetua && q.href === "/persetujuan" && pending.length > 0 && (
-                    <span className="absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-warning px-1 text-[0.6875rem] leading-5 font-semibold text-background tabular-nums" aria-hidden>
+                    <span key={pending.length} className="badge-pop absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-warning px-1 text-[0.6875rem] leading-5 font-semibold text-background tabular-nums" aria-hidden>
                       {pending.length}
                     </span>
                   )}
@@ -246,7 +248,8 @@ export default function DashboardPage() {
                 </ul>
                 <Link
                   href="/persetujuan"
-                  className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+                  transitionTypes={["nav-forward"]} data-nav="forward"
+                  className="press mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   <ShieldCheck className="size-4" aria-hidden />
                   Tinjau {pending.length} pengajuan
@@ -275,6 +278,7 @@ export default function DashboardPage() {
                 <li>
                   <Link
                     href="/transaksi?filter=tanpa-bukti"
+                  transitionTypes={["nav-forward"]} data-nav="forward"
                     className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
                   >
                     <span className="flex size-9 items-center justify-center rounded-full bg-warning-surface text-warning">
@@ -310,6 +314,7 @@ export default function DashboardPage() {
               <li>
                 <Link
                   href="/persetujuan"
+                  transitionTypes={["nav-forward"]} data-nav="forward"
                   className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
                 >
                   <span className="flex size-9 items-center justify-center rounded-full bg-warning-surface text-warning">
@@ -326,6 +331,7 @@ export default function DashboardPage() {
               <li className={cn(pending.length > 0 && "border-t")}>
                 <Link
                   href="/transaksi?filter=tanpa-bukti"
+                  transitionTypes={["nav-forward"]} data-nav="forward"
                   className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
                 >
                   <span className="flex size-9 items-center justify-center rounded-full bg-warning-surface text-warning">
@@ -352,7 +358,7 @@ export default function DashboardPage() {
           <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/5">
             {reminders.map((r) => (
               <li key={r.id}>
-                <Link href={r.href} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none">
+                <Link href={r.href} transitionTypes={["nav-forward"]} data-nav="forward" className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground" aria-hidden>
                     <r.icon className="size-4" />
                   </span>

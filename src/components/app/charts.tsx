@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { cn } from "@/lib/utils"
+import { RollingNumber } from "@/components/app/rolling-number"
 import { compactRupiah, rupiah } from "@/lib/format"
 
 /* Palet tervalidasi (validate_palette.js, light): #047857 / #d97706 — lolos CVD & normal-vision */
@@ -45,14 +46,14 @@ export function CashflowChart({ data }: { data: CashflowPoint[] }) {
             <span className="size-2.5 rounded-sm" style={{ background: INCOME }} aria-hidden />
             Pemasukan
           </dt>
-          <dd className="mt-0.5 text-sm font-semibold tabular-nums">{rupiah(selected.income)}</dd>
+          <dd className="mt-0.5 text-sm font-semibold"><RollingNumber value={rupiah(selected.income)} /></dd>
         </div>
         <div>
           <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <span className="size-2.5 rounded-sm" style={{ background: EXPENSE }} aria-hidden />
             Pengeluaran
           </dt>
-          <dd className="mt-0.5 text-sm font-semibold tabular-nums">{rupiah(selected.expense)}</dd>
+          <dd className="mt-0.5 text-sm font-semibold"><RollingNumber value={rupiah(selected.expense)} /></dd>
         </div>
       </dl>
 
@@ -74,8 +75,10 @@ export function CashflowChart({ data }: { data: CashflowPoint[] }) {
 
       {/* Kolom interaktif ditumpuk di atas area plot */}
       <div className="-mt-40 ml-12 flex h-40 items-end" role="group" aria-label="Arus kas per bulan, pilih bulan untuk melihat angka">
-        {data.map((d) => {
+        {data.map((d, i) => {
           const active = d.key === selected.key
+          // Batang tumbuh dari dasar berurutan per bulan (40ms), lalu bergeser halus bila datanya berubah.
+          const delay = { animationDelay: `${i * 40}ms` }
           return (
             <button
               key={d.key}
@@ -84,12 +87,12 @@ export function CashflowChart({ data }: { data: CashflowPoint[] }) {
               aria-pressed={active}
               aria-label={`${d.label}: pemasukan ${rupiah(d.income)}, pengeluaran ${rupiah(d.expense)}`}
               className={cn(
-                "flex h-full flex-1 items-end justify-center gap-0.5 rounded-lg focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none",
+                "flex h-full flex-1 items-end justify-center gap-0.5 rounded-lg transition-colors duration-200 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none",
                 active && "bg-muted/70",
               )}
             >
-              <span className="w-3 rounded-t-[4px] sm:w-4" style={{ height: pct(d.income), background: INCOME }} />
-              <span className="w-3 rounded-t-[4px] sm:w-4" style={{ height: pct(d.expense), background: EXPENSE }} />
+              <span className="chart-bar w-3 rounded-t-[4px] sm:w-4" style={{ height: pct(d.income), background: INCOME, ...delay }} />
+              <span className="chart-bar w-3 rounded-t-[4px] sm:w-4" style={{ height: pct(d.expense), background: EXPENSE, ...delay }} />
             </button>
           )
         })}
@@ -147,7 +150,7 @@ export function CategoryBars({
   if (!items.length) return <p className="py-4 text-sm text-muted-foreground">{emptyText}</p>
   return (
     <ul className="flex flex-col gap-3">
-      {items.map((item) => (
+      {items.map((item, i) => (
         <li key={item.id}>
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="truncate">{item.name}</span>
@@ -159,7 +162,7 @@ export function CategoryBars({
             </span>
           </div>
           <div className="mt-1.5 h-2 rounded-full bg-muted" aria-hidden>
-            <div className="h-full rounded-full bg-primary" style={{ width: `${(item.total / max) * 100}%` }} />
+            <div className="chart-fill h-full rounded-full bg-primary" style={{ width: `${(item.total / max) * 100}%`, animationDelay: `${Math.min(i, 6) * 50}ms` }} />
           </div>
         </li>
       ))}

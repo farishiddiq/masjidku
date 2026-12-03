@@ -106,6 +106,7 @@ export default function LainnyaPage() {
               <li key={m.href}>
                 <Link
                   href={m.href}
+                  transitionTypes={["nav-forward"]} data-nav="forward"
                   className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground" aria-hidden>

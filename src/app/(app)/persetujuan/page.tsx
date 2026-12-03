@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { dateTime, rupiah } from "@/lib/format"
+import { animateListChange, shakeInvalid } from "@/lib/motion"
 import { approveTransaction, rejectTransaction, useDemo } from "@/lib/store"
 import type { Transaction } from "@/lib/types"
 
@@ -31,11 +32,14 @@ export default function PersetujuanPage() {
     if (!rejecting) return
     if (!reason.trim()) {
       setError("Tulis alasan agar bendahara tahu apa yang perlu diperbaiki.")
+      shakeInvalid(document.getElementById("rej-reason")?.parentElement)
       return
     }
-    rejectTransaction(rejecting.id, reason.trim())
-    toast.success("Pengajuan ditolak", { description: "Tidak mengurangi saldo." })
+    const id = rejecting.id
+    const why = reason.trim()
     setRejecting(null)
+    animateListChange(() => rejectTransaction(id, why))
+    toast.success("Pengajuan ditolak", { description: "Tidak mengurangi saldo." })
   }
 
   return (
@@ -64,8 +68,8 @@ export default function PersetujuanPage() {
         ) : (
           <ul className="flex flex-col gap-3">
             {pending.map((t) => (
-              <li key={t.id} className="rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
-                <Link href={txHref(t.id)} className="block rounded-lg focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none">
+              <li key={t.id} data-vt-name={`appr-${t.id}`} className="rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
+                <Link href={txHref(t.id)} transitionTypes={["nav-forward"]} data-nav="forward" className="block rounded-lg focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="min-w-0 truncate font-medium">{t.description}</p>
                     <p className="shrink-0 font-semibold text-negative tabular-nums">-{rupiah(t.amount)}</p>
@@ -98,7 +102,7 @@ export default function PersetujuanPage() {
                     disabled={!canDecide}
                     aria-describedby={!canDecide ? "role-note" : undefined}
                     onClick={() => {
-                      approveTransaction(t.id)
+                      animateListChange(() => approveTransaction(t.id))
                       toast.success("Pengeluaran disetujui", { description: `${rupiah(t.amount)} dibukukan, saldo diperbarui.` })
                     }}
                   >

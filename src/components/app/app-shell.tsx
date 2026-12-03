@@ -2,11 +2,12 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Suspense } from "react"
+import { Suspense, useEffect, ViewTransition } from "react"
 import { ChartBar as ChartColumn, DotsThree as Ellipsis, Globe, ClockCounterClockwise as History, House, Bank as Landmark, Paperclip, Plus, Receipt as ReceiptText, ShieldCheck } from "@phosphor-icons/react/ssr"
 import { cn } from "@/lib/utils"
 import { MOSQUE } from "@/lib/demo-data"
 import { can, ROLE_INFO } from "@/lib/permissions"
+import { setNavDirection } from "@/lib/motion"
 import { useDemo } from "@/lib/store"
 import type { Role } from "@/lib/types"
 
@@ -56,7 +57,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="lg:pl-64">
         <main className="mx-auto w-full max-w-2xl pb-[calc(5.5rem+env(safe-area-inset-bottom))] has-[[data-fullscreen-form]]:pb-0 lg:pb-12">
-          {children}
+          <RouteTransition>{children}</RouteTransition>
         </main>
       </div>
 
@@ -64,6 +65,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <BottomNavWithPath />
       </Suspense>
     </div>
+  )
+}
+
+/**
+ * View Transitions API (lewat <ViewTransition> React), dikunci pada pathname: setiap pindah rute,
+ * halaman lama "exit" dan halaman baru "enter" — juga antar-rute bersarang seperti /transaksi ↔ /transaksi/detail.
+ *  - nav-forward (buka detail/formulir): geser masuk dari kanan
+ *  - nav-back (tombol Kembali): geser masuk dari kiri
+ *  - lainnya (pindah tab, tombol back browser): crossfade singkat
+ * Menu bawah & sidebar punya view-transition-name sendiri sehingga tetap diam di atas konten yang bergeser.
+ * Browser tanpa dukungan: halaman berganti seperti biasa. "Kurangi gerakan": dimatikan di globals.css.
+ */
+function RouteTransition({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname()
+  useEffect(() => {
+    // Catat arah dari tautan yang diklik (data-nav); tautan lain & tombol back browser = tanpa arah.
+    const onClick = (e: MouseEvent) => {
+      const link = (e.target as Element | null)?.closest?.("a[href]")
+      if (!link) return
+      const dir = link.getAttribute("data-nav")
+      setNavDirection(dir === "forward" || dir === "back" ? dir : null)
+    }
+    const onPop = () => setNavDirection(null)
+    document.addEventListener("click", onClick, true)
+    window.addEventListener("popstate", onPop)
+    return () => {
+      document.removeEventListener("click", onClick, true)
+      window.removeEventListener("popstate", onPop)
+    }
+  }, [])
+  return (
+    <ViewTransition
+      key={pathname}
+      enter={{ "nav-forward": "vt-forward", "nav-back": "vt-back", default: "vt-fade" }}
+      exit={{ "nav-forward": "vt-forward", "nav-back": "vt-back", default: "vt-fade" }}
+      default="none"
+    >
+      <div>{children}</div>
+    </ViewTransition>
   )
 }
 
@@ -85,6 +125,7 @@ function Sidebar({ pathname }: { pathname: string }) {
   return (
     <aside
       data-print-hide
+      style={{ viewTransitionName: "app-sidebar" }}
       className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r bg-card px-4 py-6 lg:flex"
     >
       <div className="px-2">
@@ -97,12 +138,13 @@ function Sidebar({ pathname }: { pathname: string }) {
       </div>
       <Link
         href={role === "ketua" ? "/persetujuan" : "/catat"}
-        className="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+        transitionTypes={["nav-forward"]} data-nav="forward"
+        className="press mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
       >
         {role === "ketua" ? <ShieldCheck className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
         {role === "ketua" ? "Tinjau persetujuan" : "Catat transaksi"}
         {role === "ketua" && pending > 0 && (
-          <span className="rounded-full bg-primary-foreground px-2 text-xs font-semibold text-primary tabular-nums">{pending}</span>
+          <span key={pending} className="badge-pop rounded-full bg-primary-foreground px-2 text-xs font-semibold text-primary tabular-nums">{pending}</span>
         )}
       </Link>
       <nav aria-label="Menu utama" className="mt-6">
@@ -122,7 +164,7 @@ function Sidebar({ pathname }: { pathname: string }) {
                   <item.icon className="size-5" aria-hidden />
                   <span className="flex-1">{item.label}</span>
                   {item.href === "/persetujuan" && role === "ketua" && pending > 0 && (
-                    <span className="rounded-full bg-warning-surface px-2 text-xs font-semibold text-warning tabular-nums">
+                    <span key={pending} className="badge-pop rounded-full bg-warning-surface px-2 text-xs font-semibold text-warning tabular-nums">
                       {pending}
                     </span>
                   )}
@@ -150,6 +192,7 @@ function BottomNav({ pathname }: { pathname: string }) {
     <nav
       aria-label="Menu utama"
       data-print-hide
+      style={{ viewTransitionName: "app-nav" }}
       className="fixed inset-x-0 bottom-0 z-20 border-t bg-card pb-safe lg:hidden"
     >
       <ul className="mx-auto grid max-w-2xl grid-cols-5">
@@ -160,12 +203,13 @@ function BottomNav({ pathname }: { pathname: string }) {
               <li key={item.href} className="flex justify-center">
                 <Link
                   href={item.href}
+                  transitionTypes={["nav-forward"]} data-nav="forward"
                   className="flex flex-col items-center gap-1 pt-1.5 pb-2 text-xs font-medium text-foreground focus-visible:outline-none [&:focus-visible>span]:ring-3 [&:focus-visible>span]:ring-ring"
                 >
-                  <span className="relative flex h-9 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <span className="press relative flex h-9 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground [:active>&]:scale-96">
                     <item.icon className="size-5" aria-hidden />
                     {role === "ketua" && pending > 0 && (
-                      <span className="absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-warning px-1 text-[0.6875rem] leading-5 font-semibold text-background tabular-nums" aria-hidden>
+                      <span key={pending} className="badge-pop badge-pulse absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-warning px-1 text-[0.6875rem] leading-5 font-semibold text-background tabular-nums" aria-hidden>
                         {pending}
                       </span>
                     )}

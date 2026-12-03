@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { DEMO_TODAY } from "@/lib/demo-data"
 import { downloadText } from "@/lib/export"
 import { formatDigits, parseDigits, rupiah } from "@/lib/format"
+import { shakeInvalid } from "@/lib/motion"
 import { can } from "@/lib/permissions"
 import { exportBackup, importBackup, updateSettings, useDemo } from "@/lib/store"
 
@@ -31,7 +32,10 @@ export default function PengaturanPage() {
 
   function save() {
     const res = updateSettings({ approvalThreshold: Number(threshold || 0), lowBalance: Number(low || 0), reconcileDays: Number(days || 0) }, reason)
-    if (!res.ok) return setError(res.error)
+    if (!res.ok) {
+      setError(res.error)
+      return shakeInvalid()
+    }
     setError("")
     setReason("")
     toast.success("Pengaturan disimpan", { description: "Berlaku untuk pengajuan berikutnya dan tercatat di audit trail." })

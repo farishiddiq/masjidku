@@ -262,3 +262,211 @@
   .kubi-anim * { animation: none !important; }
   .kubi-anim .kubi-z { opacity: 0.45; }
 }
+
+/* =====================================================================
+ * Gerak antarmuka — diadaptasi dari Animation Handbook
+ * (github.com/matinmonshizadeh/animation-handbook). Aturan: hanya
+ * transform/opacity bila bisa, singkat (<= 400ms), dan semuanya mati
+ * saat "kurangi gerakan" (aturan global di atas + blok di bawah).
+ * ===================================================================== */
+:root {
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-spring-soft: cubic-bezier(0.34, 1.25, 0.64, 1);
+}
+
+/* Hover State: warna berpindah halus, bukan meloncat. Specificity nol, jadi kelas utilitas tetap menang. */
+@layer base {
+  :where(a[href], button, summary, label:has(> input)) {
+    transition-property: color, background-color, border-color, box-shadow;
+    transition-duration: 150ms;
+    transition-timing-function: ease;
+  }
+}
+
+/* Button Press Scale: tekan cepat (80ms), lepas sedikit memantul (180ms). */
+@utility press {
+  touch-action: manipulation;
+  transition-property: scale, color, background-color, border-color, box-shadow, opacity;
+  transition-duration: 180ms, 150ms, 150ms, 150ms, 150ms, 150ms;
+  transition-timing-function: var(--ease-spring), ease, ease, ease, ease, ease;
+  &:active:not([aria-haspopup], :disabled, [aria-disabled="true"]) {
+    scale: 0.96;
+    transition-duration: 80ms, 150ms, 150ms, 150ms, 150ms, 150ms;
+    transition-timing-function: ease-out, ease, ease, ease, ease, ease;
+  }
+}
+
+/* Accordion (CSS grid 0fr → 1fr): isi tetap di DOM, tinggi dianimasikan tanpa mengukur. */
+.collapsible {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms var(--ease-out-soft);
+}
+.collapsible[data-open] {
+  grid-template-rows: 1fr;
+}
+.collapsible > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Accordion untuk <details> bawaan: peningkatan progresif (Chromium 131+), browser lain tetap buka-tutup instan. */
+@supports (interpolate-size: allow-keywords) {
+  details {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size 280ms var(--ease-out-soft), content-visibility 280ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+}
+
+/* Stagger Reveal: anak-anak muncul berurutan, total dibatasi ~300ms agar ekor daftar tidak lambat. */
+@keyframes rise-in {
+  from { opacity: 0; translate: 0 8px; }
+}
+.stagger-in > * {
+  animation: rise-in 320ms var(--ease-out-soft) both;
+}
+.stagger-in > :nth-child(2) { animation-delay: 40ms; }
+.stagger-in > :nth-child(3) { animation-delay: 80ms; }
+.stagger-in > :nth-child(4) { animation-delay: 120ms; }
+.stagger-in > :nth-child(5) { animation-delay: 160ms; }
+.stagger-in > :nth-child(6) { animation-delay: 200ms; }
+.stagger-in > :nth-child(7) { animation-delay: 240ms; }
+.stagger-in > :nth-child(n + 8) { animation-delay: 280ms; }
+
+/* Progress Animation: batang grafik tumbuh dari nol saat pertama tampil, lalu bergeser halus saat angkanya berubah. */
+@keyframes bar-rise { from { height: 0; } }
+@keyframes bar-fill { from { width: 0; } }
+.chart-bar {
+  animation: bar-rise 520ms var(--ease-out-soft) both;
+  transition: height 400ms var(--ease-out-soft);
+}
+.chart-fill {
+  animation: bar-fill 600ms var(--ease-out-soft) both;
+  transition: width 400ms var(--ease-out-soft);
+}
+
+/* Rolling Numbers: tiap digit adalah jendela di atas pita 0–9 yang digeser translate. */
+.roll-digit {
+  position: relative;
+  display: inline-block;
+  /* Memotong tanpa mengubah baseline (overflow:hidden akan menggesernya); tepi atas/bawah memudar
+     supaya digit tetangga yang ikut terlihat saat bergulir tidak terpotong tajam. */
+  mask-image: linear-gradient(to bottom, transparent, #000 0.15em, #000 calc(100% - 0.15em), transparent);
+}
+.roll-digit > .roll-strip {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  flex-direction: column;
+  transition: translate 550ms var(--ease-out-soft);
+}
+
+/* Checkmark Draw: centang pada toast sukses menggambar dirinya (lingkaran dulu, lalu centang). */
+@keyframes stroke-draw { to { stroke-dashoffset: 0; } }
+.check-draw :is(circle, path) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: stroke-draw 380ms var(--ease-out-soft) forwards;
+}
+.check-draw path { animation-delay: 150ms; }
+
+/* Badge Pulse: masuk dengan pantulan, lalu cincin memancar 3x saja (tidak tanpa akhir: WCAG 2.2.2). */
+@keyframes badge-pop {
+  0% { scale: 0.4; }
+  60% { scale: 1.15; }
+  100% { scale: 1; }
+}
+@keyframes badge-halo {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(2); opacity: 0; }
+}
+.badge-pop {
+  animation: badge-pop 320ms var(--ease-spring) both;
+}
+.badge-pulse {
+  isolation: isolate;
+}
+.badge-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: inherit;
+  pointer-events: none;
+  animation: badge-halo 1500ms ease-out 400ms 3 both;
+}
+
+/* View Transitions API: perpindahan halaman.
+ * Maju (buka detail) geser dari kanan, kembali geser dari kiri, antar-tab cukup crossfade. */
+::view-transition {
+  pointer-events: none;
+}
+@keyframes vt-fade-in { from { opacity: 0; } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-from-right { from { translate: 32px 0; } }
+@keyframes vt-to-left { to { translate: -32px 0; } }
+@keyframes vt-from-left { from { translate: -32px 0; } }
+@keyframes vt-to-right { to { translate: 32px 0; } }
+::view-transition-old(.vt-forward) {
+  animation: 120ms ease-in both vt-fade-out, 160ms var(--ease-out-soft) both vt-to-left;
+}
+::view-transition-new(.vt-forward) {
+  animation: 200ms ease-out 60ms both vt-fade-in, 260ms var(--ease-out-soft) both vt-from-right;
+}
+::view-transition-old(.vt-back) {
+  animation: 120ms ease-in both vt-fade-out, 160ms var(--ease-out-soft) both vt-to-right;
+}
+::view-transition-new(.vt-back) {
+  animation: 200ms ease-out 60ms both vt-fade-in, 260ms var(--ease-out-soft) both vt-from-left;
+}
+@keyframes vt-rise { from { translate: 0 10px; } }
+::view-transition-new(.vt-reveal) {
+  animation: 200ms ease-out both vt-fade-in, 300ms var(--ease-out-soft) both vt-rise;
+}
+::view-transition-old(.vt-fade) {
+  animation: 100ms ease-in both vt-fade-out;
+}
+::view-transition-new(.vt-fade) {
+  animation: 180ms ease-out both vt-fade-in;
+}
+/* Ganti tema: crossfade seluruh layar alih-alih warna meloncat. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+/* FLIP lewat View Transitions: kartu yang tersisa bergeser ke tempat baru, kartu yang diputuskan mengecil & pudar. */
+::view-transition-group(.vt-item) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-out-soft);
+}
+::view-transition-old(.vt-item):only-child {
+  animation: 200ms ease-in both vt-item-out;
+}
+@keyframes vt-item-out { to { opacity: 0; scale: 0.96; } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .roll-digit > .roll-strip,
+  .chart-bar,
+  .chart-fill {
+    transition: none;
+  }
+}

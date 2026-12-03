@@ -21,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { DEMO_TODAY } from "@/lib/demo-data"
 import { dateTime, formatDigits, parseDigits, rupiah, signedRupiah } from "@/lib/format"
 import { accountBalance, fundBalance, totalBalance } from "@/lib/ledger"
+import { shakeInvalid } from "@/lib/motion"
 import { can } from "@/lib/permissions"
 import {
   addAccount, addCategory, addFund, categoryName, fundName, reconcile, updateAccount, updateCategory, updateFund, useDemo,
@@ -71,7 +72,7 @@ export function AccountsView() {
     if (!digits) errs.actual = "Isi saldo hasil hitung fisik atau saldo di rekening koran."
     if (digits && diff !== 0 && !reason.trim()) errs.reason = "Ada selisih. Tulis alasannya agar dapat ditelusuri."
     setRecError(errs)
-    if (Object.keys(errs).length) return
+    if (Object.keys(errs).length) return shakeInvalid()
     reconcile(recTarget.id, Number(digits), reason.trim())
     toast.success(`Rekonsiliasi ${recTarget.name} tersimpan`, {
       description: diff === 0 ? "Saldo sesuai, tanpa selisih." : `Selisih ${signedRupiah(diff)} dicatat. Saldo transaksi tidak diubah otomatis.`,
@@ -96,7 +97,10 @@ export function AccountsView() {
     const res = accEdit
       ? updateAccount(accEdit.id, { name: acc.name, detail: acc.detail })
       : addAccount({ name: acc.name, kind: acc.kind, detail: acc.detail, opening: Number(acc.opening || 0), fundId: acc.fundId || undefined })
-    if (!res.ok) return setAccError(res.error)
+    if (!res.ok) {
+      setAccError(res.error)
+      return shakeInvalid()
+    }
     toast.success(accEdit ? "Kas diperbarui" : `${acc.name.trim()} ditambahkan`)
     setAccOpen(false)
   }
@@ -126,7 +130,10 @@ export function AccountsView() {
   function submitFund() {
     const input = { name: fd.name, description: fd.description, restricted: fd.restricted, allowedCategories: fd.allowed, rules: fd.rules }
     const res = fundEdit ? updateFund(fundEdit.id, input, fd.reason) : addFund(input)
-    if (!res.ok) return setFundError(res.error)
+    if (!res.ok) {
+      setFundError(res.error)
+      return shakeInvalid()
+    }
     toast.success(fundEdit ? "Jenis dana diperbarui" : `${fd.name.trim()} dibuat`, { description: "Tercatat di audit trail." })
     setFundOpen(false)
   }
@@ -155,7 +162,10 @@ export function AccountsView() {
     const res = catEdit
       ? updateCategory(catEdit.id, { name: cat.name, defaultFund: cat.defaultFund })
       : addCategory({ name: cat.name, type: catType, defaultFund: cat.defaultFund })
-    if (!res.ok) return setCatError(res.error)
+    if (!res.ok) {
+      setCatError(res.error)
+      return shakeInvalid()
+    }
     toast.success(catEdit ? "Kategori diperbarui" : `Kategori ${cat.name.trim()} ditambahkan`)
     setCatOpen(false)
   }

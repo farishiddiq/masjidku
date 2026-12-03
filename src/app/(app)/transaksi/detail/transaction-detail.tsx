@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { METHODS, MOSQUE } from "@/lib/demo-data"
 import { dateTime, dayDate, formatDigits, parseDigits, rupiah } from "@/lib/format"
 import { needsProof } from "@/lib/ledger"
+import { shakeInvalid } from "@/lib/motion"
 import { can } from "@/lib/permissions"
 import {
   accountName, attachProofs, cancelTransaction, categoryName, correctTransaction, editTransaction, fundName, statusLabel, useDemo, visibilityLabel,
@@ -72,7 +73,7 @@ export function TransactionDetail({ id }: { id: string }) {
     else if (amount === tx!.amount) errs.amount = "Nominal sama dengan sebelumnya."
     if (!reason.trim()) errs.reason = "Alasan wajib diisi agar koreksi dapat ditelusuri."
     setFormError(errs)
-    if (Object.keys(errs).length) return
+    if (Object.keys(errs).length) return shakeInvalid()
     correctTransaction(tx!.id, amount, reason.trim())
     toast.success("Koreksi tersimpan", { description: `${rupiah(tx!.amount)} → ${rupiah(amount)}, tercatat di audit trail.` })
     setCorrectOpen(false)
@@ -98,6 +99,7 @@ export function TransactionDetail({ id }: { id: string }) {
     )
     if (!res.ok) {
       setEditError(res.error)
+      shakeInvalid()
       return
     }
     toast.success("Perubahan tersimpan", { description: "Nilai sebelum dan sesudahnya tercatat di histori." })
@@ -107,6 +109,7 @@ export function TransactionDetail({ id }: { id: string }) {
   function submitCancel() {
     if (!reason.trim()) {
       setFormError({ reason: "Alasan pembatalan wajib diisi." })
+      shakeInvalid()
       return
     }
     cancelTransaction(tx!.id, reason.trim())

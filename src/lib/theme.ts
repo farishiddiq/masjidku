@@ -1,6 +1,7 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
+import { crossfade } from "@/lib/motion"
 
 export type ThemePref = "system" | "light" | "dark"
 const KEY = "masjidku-theme"
@@ -53,8 +54,11 @@ export function setThemePref(pref: ThemePref) {
     if (pref === "system") localStorage.removeItem(KEY)
     else localStorage.setItem(KEY, pref)
   } catch {}
-  apply(pref)
-  emit()
+  // View Transitions: seluruh layar crossfade ke tema baru, bukan meloncat (lihat ::view-transition-*(root)).
+  crossfade(() => {
+    apply(pref)
+    emit()
+  })
 }
 
 /** Pilihan pengguna + tema yang sedang berlaku. Server selalu "system"/"light". */

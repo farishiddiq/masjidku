@@ -18,6 +18,7 @@ import { dayDate, longDate } from "@/lib/format"
 import { needsProof } from "@/lib/ledger"
 import { accountName, categoryName, fundName, statusLabel, useDemo } from "@/lib/store"
 import type { Transaction } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 const QUICK_FILTERS = [
   { id: "semua", label: "Semua" },
@@ -80,6 +81,9 @@ export function TransactionsView() {
   }
 
   const activeAdvanced = Object.values(advanced).filter(Boolean).length
+  // Stagger Reveal hanya saat filter diganti (bukan saat halaman dibuka) agar tidak bertumpuk dengan transisi halaman.
+  const filterKey = `${quick}|${Object.values(advanced).join("|")}`
+  const [initialFilterKey] = useState(filterKey)
 
   function exportRows(): Cell[][] {
     const head: Cell[] = ["No. transaksi", "Tanggal", "Jenis", "Kategori", "Jenis dana", "Kas / rekening", "Ke rekening", "Keterangan", "Donatur / penerima", "Metode", "Status", "Jumlah bukti", "Pemasukan", "Pengeluaran", "Transfer"]
@@ -164,7 +168,7 @@ export function TransactionsView() {
         )}
       </div>
 
-      <div className="mt-4 flex flex-col gap-4 px-4">
+      <div key={filterKey} className={cn("mt-4 flex flex-col gap-4 px-4", filterKey !== initialFilterKey && "stagger-in")}>
         {groups.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-card px-6 py-10 text-center ring-1 ring-foreground/5">
             <Mascot pose="look" className="size-28 text-foreground" />

@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
+import { RouteReveal } from "@/components/app/route-reveal"
 import { TransactionDetailPage } from "./detail-page"
 
 export const metadata: Metadata = { title: "Detail transaksi" }
@@ -11,7 +12,9 @@ export const metadata: Metadata = { title: "Detail transaksi" }
 export default function Page() {
   return (
     <Suspense>
-      <TransactionDetailPage />
+      <RouteReveal>
+        <TransactionDetailPage />
+      </RouteReveal>
     </Suspense>
   )
 }
