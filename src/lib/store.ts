@@ -1,5 +1,6 @@
 "use client"
 
+import { can } from "./permissions"
 import { useSyncExternalStore } from "react"
 import { ACCOUNTS, APPROVAL_THRESHOLD, CATEGORIES, DEMO_TODAY, FUNDS, USERS, buildSeed } from "./demo-data"
 import { rupiah } from "./format"
@@ -132,6 +133,7 @@ export function needsApproval(input: Pick<NewTransaction, "type" | "amount">) {
 
 export function addTransaction(input: NewTransaction): { ok: true; tx: Transaction } | { ok: false; errors: FieldErrors } {
   const s = read()
+  if (!can(s.role, "tulis")) return { ok: false, errors: { amount: "Peran Anda tidak dapat mencatat transaksi." } }
   const errors = validateTransaction(input, s.transactions)
   if (Object.keys(errors).length) return { ok: false, errors }
 
@@ -184,7 +186,7 @@ function updateTx(id: string, patch: (t: Transaction) => Transaction, entry: Omi
 export function approveTransaction(id: string) {
   const s = read()
   const tx = s.transactions.find((t) => t.id === id)
-  if (!tx || s.role !== "ketua" || tx.status !== "menunggu") return
+  if (!tx || !can(s.role, "setujui") || tx.status !== "menunggu") return
   updateTx(id, (t) => ({ ...t, status: "disetujui" }), {
     action: "Menyetujui pengeluaran", before: "Menunggu persetujuan", after: "Disetujui",
   })
@@ -193,29 +195,32 @@ export function approveTransaction(id: string) {
 export function rejectTransaction(id: string, reason: string) {
   const s = read()
   const tx = s.transactions.find((t) => t.id === id)
-  if (!tx || s.role !== "ketua" || tx.status !== "menunggu") return
+  if (!tx || !can(s.role, "setujui") || tx.status !== "menunggu") return
   updateTx(id, (t) => ({ ...t, status: "ditolak" }), {
     action: "Menolak pengeluaran", before: "Menunggu persetujuan", after: "Ditolak", reason,
   })
 }
 
 export function cancelTransaction(id: string, reason: string) {
-  const tx = read().transactions.find((t) => t.id === id)
-  if (!tx || tx.status === "dibatalkan") return
+  const s = read()
+  const tx = s.transactions.find((t) => t.id === id)
+  if (!tx || !can(s.role, "tulis") || tx.status === "dibatalkan") return
   updateTx(id, (t) => ({ ...t, status: "dibatalkan" }), {
     action: "Membatalkan transaksi", before: statusLabel(tx.status), after: "Dibatalkan", reason,
   })
 }
 
 export function correctTransaction(id: string, amount: number, reason: string) {
-  const tx = read().transactions.find((t) => t.id === id)
-  if (!tx || amount <= 0 || amount === tx.amount) return
+  const s = read()
+  const tx = s.transactions.find((t) => t.id === id)
+  if (!tx || !can(s.role, "tulis") || amount <= 0 || amount === tx.amount) return
   updateTx(id, (t) => ({ ...t, amount, corrected: true }), {
     action: "Mengoreksi nominal transaksi", before: rupiah(tx.amount), after: rupiah(amount), reason,
   })
 }
 
 export function attachProof(id: string, fileName: string) {
+  if (!can(read().role, "tulis")) return
   updateTx(id, (t) => ({ ...t, proofs: [...t.proofs, fileName] }), {
     action: "Melampirkan bukti transaksi", after: fileName,
   })
@@ -223,6 +228,7 @@ export function attachProof(id: string, fileName: string) {
 
 export function reconcile(accountId: string, actualBalance: number, reason: string) {
   const s = read()
+  if (!can(s.role, "tulis")) return
   const systemBalance = accountBalance(s.transactions, accountId)
   const diff = actualBalance - systemBalance
   const rec = {

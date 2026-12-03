@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ACCOUNTS, CATEGORIES, FUNDS } from "@/lib/demo-data"
 import { dateTime, formatDigits, parseDigits, rupiah, signedRupiah } from "@/lib/format"
 import { accountBalance, fundBalance, totalBalance } from "@/lib/ledger"
+import { can } from "@/lib/permissions"
 import { reconcile, useDemo } from "@/lib/store"
 import type { Account } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -26,7 +27,8 @@ const KIND_LABEL = { tunai: "Tunai", bank: "Bank", qris: "QRIS" }
 
 export function AccountsView() {
   const params = useSearchParams()
-  const { transactions, reconciliations } = useDemo()
+  const { transactions, reconciliations, role } = useDemo()
+  const canWrite = can(role, "tulis")
   const [tab, setTab] = useState<"kas" | "dana">(params.get("tab") === "dana" ? "dana" : "kas")
   const [target, setTarget] = useState<Account | null>(null)
   const [digits, setDigits] = useState("")
@@ -102,15 +104,18 @@ export function AccountsView() {
                       <p className="min-w-0 truncate text-xs text-muted-foreground">
                         {last ? `Rekonsiliasi ${dateTime(last.at)}` : "Belum direkonsiliasi"}
                       </p>
-                      <Button variant="outline" size="sm" onClick={() => openReconcile(a)} className="min-h-11 sm:min-h-9">
-                        <Scale aria-hidden />
-                        Rekonsiliasi
-                      </Button>
+                      {canWrite && (
+                        <Button variant="outline" size="sm" onClick={() => openReconcile(a)} className="min-h-11 sm:min-h-9">
+                          <Scale aria-hidden />
+                          Rekonsiliasi
+                        </Button>
+                      )}
                     </div>
                   </li>
                 )
               })}
             </ul>
+            {canWrite ? (
             <Link
               href="/catat?jenis=transfer"
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-medium hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
@@ -118,6 +123,11 @@ export function AccountsView() {
               <ArrowLeftRight className="size-4" aria-hidden />
               Transfer antar kas
             </Link>
+            ) : (
+              <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground text-pretty">
+                Anda melihat sebagai Ketua DKM (hanya baca). Rekonsiliasi dan transfer dilakukan oleh Bendahara.
+              </p>
+            )}
           </>
         ) : (
           <>

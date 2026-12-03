@@ -3,13 +3,14 @@
 import Link from "next/link"
 import { Mascot } from "@/components/app/mascot"
 import { useState } from "react"
-import { ArrowDownLeft, ArrowsLeftRight as ArrowLeftRight, ArrowUpRight, ChartBar as ChartColumn, CaretRight as ChevronRight, Clock, Paperclip } from "@phosphor-icons/react/ssr"
+import { ArrowDownLeft, ArrowsLeftRight as ArrowLeftRight, ArrowUpRight, ChartBar as ChartColumn, CaretRight as ChevronRight, ClockCounterClockwise as History, Clock, Paperclip, Receipt as ReceiptText, ShieldCheck } from "@phosphor-icons/react/ssr"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { CashflowChart } from "@/components/app/charts"
 import { TransactionRow } from "@/components/app/transaction-row"
-import { ACCOUNTS, DEMO_TODAY, FUNDS, MOSQUE } from "@/lib/demo-data"
-import { longDate, monthLabel, monthShort, rupiah, shiftMonth, signedRupiah } from "@/lib/format"
+import { ACCOUNTS, DEMO_TODAY, FUNDS, MOSQUE, USERS } from "@/lib/demo-data"
+import { dateTime, longDate, monthLabel, monthShort, rupiah, shiftMonth, signedRupiah } from "@/lib/format"
 import { addDays, flows, fundBalance, monthRange, needsProof, totalBalance } from "@/lib/ledger"
+import { can, ROLE_INFO } from "@/lib/permissions"
 import { useDemo } from "@/lib/store"
 import { cn } from "@/lib/utils"
 
@@ -28,15 +29,24 @@ function periodRange(period: Period) {
   }
 }
 
-const QUICK = [
+const QUICK_BENDAHARA = [
   { href: "/catat?jenis=pemasukan", label: "Pemasukan", icon: ArrowDownLeft },
   { href: "/catat?jenis=pengeluaran", label: "Pengeluaran", icon: ArrowUpRight },
   { href: "/catat?jenis=transfer", label: "Transfer", icon: ArrowLeftRight },
   { href: "/laporan", label: "Laporan", icon: ChartColumn },
 ]
 
+const QUICK_KETUA = [
+  { href: "/persetujuan", label: "Persetujuan", icon: ShieldCheck },
+  { href: "/transaksi", label: "Transaksi", icon: ReceiptText },
+  { href: "/laporan", label: "Laporan", icon: ChartColumn },
+  { href: "/audit", label: "Audit trail", icon: History },
+]
+
 export default function DashboardPage() {
-  const { transactions, role } = useDemo()
+  const { transactions, role, audit } = useDemo()
+  const isKetua = can(role, "setujui")
+  const quick = isKetua ? QUICK_KETUA : QUICK_BENDAHARA
   const [period, setPeriod] = useState<Period>("bulan")
   const range = periodRange(period)
   const { income, expense, net } = flows(transactions, range)
@@ -55,6 +65,11 @@ export default function DashboardPage() {
     return { key, short: monthShort(Number(key.slice(5))), label: monthLabel(key), income: f.income, expense: f.expense }
   })
 
+  const treasurerActivity = [...audit]
+    .filter((a) => a.user === USERS.bendahara)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 4)
+
   const funds = FUNDS.map((f) => ({ ...f, balance: fundBalance(transactions, f.id) })).filter((f) => f.balance !== 0)
 
   return (
@@ -62,16 +77,17 @@ export default function DashboardPage() {
       <header className="flex items-center justify-between pt-5">
         <div className="min-w-0">
           <p className="text-sm text-muted-foreground">
-            Assalamu&apos;alaikum, {role === "ketua" ? "Ketua DKM" : "Bendahara"}
+            Assalamu&apos;alaikum, {ROLE_INFO[role].label}
           </p>
           <h1 className="truncate text-xl font-semibold">{MOSQUE.name}</h1>
+          <p className="mt-0.5 text-xs text-muted-foreground">{ROLE_INFO[role].tagline}</p>
         </div>
         <Link
           href="/lainnya"
           aria-label="Profil dan pengaturan"
           className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
         >
-          {role === "ketua" ? "HM" : "AH"}
+          {ROLE_INFO[role].initials}
         </Link>
       </header>
 
@@ -122,22 +138,98 @@ export default function DashboardPage() {
       {/* Aksi cepat */}
       <nav aria-label="Aksi cepat">
         <ul className="grid grid-cols-4 gap-2">
-          {QUICK.map((q) => (
+          {quick.map((q) => (
             <li key={q.href}>
               <Link
                 href={q.href}
                 className="flex flex-col items-center gap-2 rounded-2xl bg-card px-1 py-3 text-xs font-medium ring-1 ring-foreground/5 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
               >
-                <span className="flex size-10 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                <span className="relative flex size-10 items-center justify-center rounded-full bg-accent text-accent-foreground">
                   <q.icon className="size-6" weight="duotone" aria-hidden />
+                  {isKetua && q.href === "/persetujuan" && pending.length > 0 && (
+                    <span className="absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-warning px-1 text-[0.6875rem] leading-5 font-semibold text-background tabular-nums" aria-hidden>
+                      {pending.length}
+                    </span>
+                  )}
                 </span>
                 {q.label}
+                {isKetua && q.href === "/persetujuan" && pending.length > 0 && (
+                  <span className="sr-only">, {pending.length} menunggu keputusan Anda</span>
+                )}
               </Link>
             </li>
           ))}
         </ul>
       </nav>
 
+      {isKetua ? (
+        <>
+          {/* Keputusan Ketua */}
+          <section aria-labelledby="keputusan-title">
+            <h2 id="keputusan-title" className="mb-2 text-sm font-semibold">Menunggu keputusan Anda</h2>
+            {pending.length === 0 ? (
+              <div className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
+                <Mascot pose="cheer" className="size-20 shrink-0 text-foreground" />
+                <p className="text-sm text-pretty">
+                  <span className="font-semibold">Tidak ada pengajuan.</span> Semua pengeluaran besar sudah diputuskan.
+                </p>
+              </div>
+            ) : (
+              <>
+                <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/5">
+                  {pending.slice(0, 3).map((tx) => (
+                    <TransactionRow key={tx.id} tx={tx} />
+                  ))}
+                </ul>
+                <Link
+                  href="/persetujuan"
+                  className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <ShieldCheck className="size-4" aria-hidden />
+                  Tinjau {pending.length} pengajuan
+                </Link>
+              </>
+            )}
+          </section>
+
+          {/* Pemantauan bendahara */}
+          <section aria-labelledby="pantau-title">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 id="pantau-title" className="text-sm font-semibold">Aktivitas bendahara</h2>
+              <Link href="/audit" className="inline-flex min-h-11 items-center text-sm font-medium text-primary">
+                Audit trail
+              </Link>
+            </div>
+            <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/5">
+              {treasurerActivity.map((a) => (
+                <li key={a.id} className="px-4 py-3 text-sm">
+                  <p className="font-medium">{a.action}</p>
+                  {a.after && <p className="truncate text-muted-foreground">{a.after}</p>}
+                  <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{dateTime(a.at)}</p>
+                </li>
+              ))}
+              {missingProof.length > 0 && (
+                <li>
+                  <Link
+                    href="/transaksi?filter=tanpa-bukti"
+                    className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+                  >
+                    <span className="flex size-9 items-center justify-center rounded-full bg-warning-surface text-warning">
+                      <Paperclip className="size-4" aria-hidden />
+                    </span>
+                    <span className="flex-1 text-sm">
+                      <span className="font-semibold tabular-nums">{missingProof.length}</span> pengeluaran belum berbukti
+                      <span className="block text-xs text-muted-foreground">Bendahara perlu melengkapi</span>
+                    </span>
+                    <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </section>
+        </>
+      ) : (
+        <>
       {/* Semua beres */}
       {pending.length === 0 && missingProof.length === 0 && (
         <section aria-label="Status pekerjaan" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
@@ -187,6 +279,9 @@ export default function DashboardPage() {
             )}
           </ul>
         </section>
+      )}
+
+        </>
       )}
 
       {/* Arus kas */}

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useState } from "react"
-import { CaretRight as ChevronRight, Globe, ClockCounterClockwise as History, Bank as Landmark, QrCode, ArrowCounterClockwise as RotateCcw, ShieldCheck } from "@phosphor-icons/react/ssr"
+import { CaretRight as ChevronRight, Globe, ClockCounterClockwise as History, Bank as Landmark, QrCode, ArrowCounterClockwise as RotateCcw, ShieldCheck, UsersThree } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { PageHeader } from "@/components/app/page-header"
@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { MOSQUE, USERS } from "@/lib/demo-data"
+import { can, ROLE_INFO } from "@/lib/permissions"
 import { resetDemo, setRole, useDemo } from "@/lib/store"
 import { type ThemePref, useTheme } from "@/lib/theme"
 import type { Role } from "@/lib/types"
@@ -22,10 +23,18 @@ export default function LainnyaPage() {
   const [resetOpen, setResetOpen] = useState(false)
   const pending = transactions.filter((t) => t.status === "menunggu").length
 
+  const isKetua = can(role, "setujui")
   const menu = [
-    { href: "/kas", label: "Kas & Dana", hint: "Saldo, rekonsiliasi, jenis dana", icon: Landmark },
-    { href: "/persetujuan", label: "Persetujuan", hint: pending ? `${pending} menunggu` : "Tidak ada antrean", icon: ShieldCheck, badge: pending },
-    { href: "/audit", label: "Audit trail", hint: "Histori seluruh aktivitas", icon: History },
+    { href: "/kas", label: "Kas & Dana", hint: isKetua ? "Saldo & jenis dana (hanya baca)" : "Saldo, rekonsiliasi, jenis dana", icon: Landmark },
+    {
+      href: "/persetujuan",
+      label: isKetua ? "Persetujuan" : "Status persetujuan",
+      hint: pending ? (isKetua ? `${pending} menunggu keputusan Anda` : `${pending} menunggu Ketua DKM`) : "Tidak ada antrean",
+      icon: ShieldCheck,
+      badge: pending,
+    },
+    ...(can(role, "audit") ? [{ href: "/audit", label: "Audit trail", hint: "Aktivitas bendahara & seluruh perubahan", icon: History }] : []),
+    { href: "/peran", label: "Peran & hak akses", hint: isKetua ? "Hak akses & anggota pengurus" : "Apa yang dapat Anda lakukan", icon: UsersThree },
     { href: "/transparansi", label: "QR transparansi", hint: "Cetak untuk papan & kotak infak", icon: QrCode },
     { href: "/publik", label: "Halaman publik", hint: "Tampilan untuk jamaah", icon: Globe },
   ]
@@ -37,6 +46,7 @@ export default function LainnyaPage() {
         <section aria-labelledby="profil" className="rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
           <h2 id="profil" className="text-sm text-muted-foreground">{MOSQUE.name}</h2>
           <p className="mt-0.5 font-semibold">{USERS[role]}</p>
+          <p className="text-xs text-muted-foreground">{ROLE_INFO[role].tagline}</p>
           <div className="mt-4">
             <ChoiceGroup<Role>
               name="peran"
@@ -45,7 +55,7 @@ export default function LainnyaPage() {
               value={role}
               onChange={(r) => {
                 setRole(r)
-                toast.success(`Sekarang sebagai ${r === "ketua" ? "Ketua DKM" : "Bendahara"}`)
+                toast.success(`Sekarang sebagai ${ROLE_INFO[r].label}`, { description: ROLE_INFO[r].tagline })
               }}
               options={[
                 { value: "bendahara", label: "Bendahara" },

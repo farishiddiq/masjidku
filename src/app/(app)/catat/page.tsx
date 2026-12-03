@@ -1,13 +1,13 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
-import { RecordForm } from "./record-form"
+import { RecordGate } from "./record-gate"
 
 export const metadata: Metadata = { title: "Catat transaksi" }
 
 export default function CatatPage() {
   return (
     <Suspense>
-      <RecordForm />
+      <RecordGate />
     </Suspense>
   )
 }

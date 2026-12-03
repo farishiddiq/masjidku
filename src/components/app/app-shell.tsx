@@ -6,29 +6,41 @@ import { Suspense } from "react"
 import { ChartBar as ChartColumn, DotsThree as Ellipsis, Globe, ClockCounterClockwise as History, House, Bank as Landmark, Plus, Receipt as ReceiptText, ShieldCheck } from "@phosphor-icons/react/ssr"
 import { cn } from "@/lib/utils"
 import { MOSQUE } from "@/lib/demo-data"
+import { can, ROLE_INFO } from "@/lib/permissions"
 import { useDemo } from "@/lib/store"
+import type { Role } from "@/lib/types"
 
 /*
  * z-index scale (tetap): header 10 · bottom nav / sidebar 20 · overlay & dialog 50
  */
 
-const MOBILE_NAV = [
-  { href: "/", label: "Beranda", icon: House },
-  { href: "/transaksi", label: "Transaksi", icon: ReceiptText },
-  { href: "/catat", label: "Catat", icon: Plus, primary: true },
-  { href: "/laporan", label: "Laporan", icon: ChartColumn },
-  { href: "/lainnya", label: "Lainnya", icon: Ellipsis },
-]
+type NavItem = { href: string; label: string; icon: typeof House; primary?: boolean }
 
-const DESKTOP_NAV = [
-  { href: "/", label: "Dashboard", icon: House },
-  { href: "/transaksi", label: "Transaksi", icon: ReceiptText },
-  { href: "/kas", label: "Kas & Dana", icon: Landmark },
-  { href: "/laporan", label: "Laporan", icon: ChartColumn },
-  { href: "/persetujuan", label: "Persetujuan", icon: ShieldCheck },
-  { href: "/audit", label: "Audit trail", icon: History },
-  { href: "/lainnya", label: "Lainnya", icon: Ellipsis },
-]
+function mobileNav(role: Role): NavItem[] {
+  const center: NavItem =
+    role === "ketua"
+      ? { href: "/persetujuan", label: "Setujui", icon: ShieldCheck, primary: true }
+      : { href: "/catat", label: "Catat", icon: Plus, primary: true }
+  return [
+    { href: "/", label: "Beranda", icon: House },
+    { href: "/transaksi", label: "Transaksi", icon: ReceiptText },
+    center,
+    { href: "/laporan", label: "Laporan", icon: ChartColumn },
+    { href: "/lainnya", label: "Lainnya", icon: Ellipsis },
+  ]
+}
+
+function desktopNav(role: Role): NavItem[] {
+  return [
+    { href: "/", label: "Dashboard", icon: House },
+    { href: "/transaksi", label: "Transaksi", icon: ReceiptText },
+    { href: "/kas", label: "Kas & Dana", icon: Landmark },
+    { href: "/laporan", label: "Laporan", icon: ChartColumn },
+    { href: "/persetujuan", label: role === "ketua" ? "Persetujuan" : "Status persetujuan", icon: ShieldCheck },
+    ...(can(role, "audit") ? [{ href: "/audit", label: "Audit trail", icon: History }] : []),
+    { href: "/lainnya", label: "Lainnya", icon: Ellipsis },
+  ]
+}
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`)
@@ -54,9 +66,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   )
 }
 
-function usePendingCount() {
-  const { transactions } = useDemo()
-  return transactions.filter((t) => t.status === "menunggu").length
+function useShellState() {
+  const { transactions, role } = useDemo()
+  return { role, pending: transactions.filter((t) => t.status === "menunggu").length }
 }
 
 function SidebarWithPath() {
@@ -68,7 +80,7 @@ function BottomNavWithPath() {
 }
 
 function Sidebar({ pathname }: { pathname: string }) {
-  const pending = usePendingCount()
+  const { role, pending } = useShellState()
   return (
     <aside
       data-print-hide
@@ -77,17 +89,24 @@ function Sidebar({ pathname }: { pathname: string }) {
       <div className="px-2">
         <p className="text-xs font-medium text-muted-foreground">Keuangan</p>
         <p className="text-base font-semibold text-balance">{MOSQUE.name}</p>
+        <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground">
+          <span className="font-semibold">{ROLE_INFO[role].initials}</span>
+          {ROLE_INFO[role].label}
+        </p>
       </div>
       <Link
-        href="/catat"
+        href={role === "ketua" ? "/persetujuan" : "/catat"}
         className="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
       >
-        <Plus className="size-4" aria-hidden />
-        Catat transaksi
+        {role === "ketua" ? <ShieldCheck className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+        {role === "ketua" ? "Tinjau persetujuan" : "Catat transaksi"}
+        {role === "ketua" && pending > 0 && (
+          <span className="rounded-full bg-primary-foreground px-2 text-xs font-semibold text-primary tabular-nums">{pending}</span>
+        )}
       </Link>
       <nav aria-label="Menu utama" className="mt-6">
         <ul className="flex flex-col gap-1">
-          {DESKTOP_NAV.map((item) => {
+          {desktopNav(role).map((item) => {
             const active = isActive(pathname, item.href)
             return (
               <li key={item.href}>
@@ -101,7 +120,7 @@ function Sidebar({ pathname }: { pathname: string }) {
                 >
                   <item.icon className="size-5" aria-hidden />
                   <span className="flex-1">{item.label}</span>
-                  {item.href === "/persetujuan" && pending > 0 && (
+                  {item.href === "/persetujuan" && role === "ketua" && pending > 0 && (
                     <span className="rounded-full bg-warning-surface px-2 text-xs font-semibold text-warning tabular-nums">
                       {pending}
                     </span>
@@ -124,7 +143,7 @@ function Sidebar({ pathname }: { pathname: string }) {
 }
 
 function BottomNav({ pathname }: { pathname: string }) {
-  const pending = usePendingCount()
+  const { role, pending } = useShellState()
   if (pathname.startsWith("/catat")) return null
   return (
     <nav
@@ -133,7 +152,7 @@ function BottomNav({ pathname }: { pathname: string }) {
       className="fixed inset-x-0 bottom-0 z-20 border-t bg-card pb-safe lg:hidden"
     >
       <ul className="mx-auto grid max-w-2xl grid-cols-5">
-        {MOBILE_NAV.map((item) => {
+        {mobileNav(role).map((item) => {
           const active = isActive(pathname, item.href)
           if (item.primary) {
             return (
@@ -142,10 +161,16 @@ function BottomNav({ pathname }: { pathname: string }) {
                   href={item.href}
                   className="flex flex-col items-center gap-1 pt-1.5 pb-2 text-xs font-medium text-foreground focus-visible:outline-none [&:focus-visible>span]:ring-3 [&:focus-visible>span]:ring-ring"
                 >
-                  <span className="flex h-9 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <span className="relative flex h-9 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
                     <item.icon className="size-5" aria-hidden />
+                    {role === "ketua" && pending > 0 && (
+                      <span className="absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-warning px-1 text-[0.6875rem] leading-5 font-semibold text-background tabular-nums" aria-hidden>
+                        {pending}
+                      </span>
+                    )}
                   </span>
                   {item.label}
+                  {role === "ketua" && pending > 0 && <span className="sr-only">, {pending} menunggu keputusan Anda</span>}
                 </Link>
               </li>
             )
@@ -162,12 +187,6 @@ function BottomNav({ pathname }: { pathname: string }) {
               >
                 <item.icon className="size-6" weight={active ? "fill" : "regular"} aria-hidden />
                 {item.label}
-                {item.href === "/lainnya" && pending > 0 && (
-                  <>
-                    <span className="absolute top-2 left-1/2 ml-2 size-2 rounded-full bg-warning" aria-hidden />
-                    <span className="sr-only">, {pending} transaksi menunggu persetujuan</span>
-                  </>
-                )}
               </Link>
             </li>
           )

@@ -4,10 +4,23 @@ import { txHref } from "@/lib/routes"
 import Link from "next/link"
 import { PageHeader } from "@/components/app/page-header"
 import { dateTime } from "@/lib/format"
+import { RestrictedNotice } from "@/components/app/restricted-notice"
+import { can } from "@/lib/permissions"
 import { useDemo } from "@/lib/store"
 
 export default function AuditPage() {
-  const { audit } = useDemo()
+  const { audit, role } = useDemo()
+
+  if (!can(role, "audit")) {
+    return (
+      <>
+        <PageHeader title="Audit trail" backHref="/lainnya" />
+        <RestrictedNotice title="Audit trail khusus Ketua DKM" backHref="/lainnya" backLabel="Kembali">
+          Bendahara dapat melihat histori perubahan pada tiap transaksi di halaman detailnya. Seluruh aktivitas hanya dipantau Ketua DKM.
+        </RestrictedNotice>
+      </>
+    )
+  }
 
   return (
     <>

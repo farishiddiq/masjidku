@@ -21,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { METHODS } from "@/lib/demo-data"
 import { dateTime, dayDate, formatDigits, parseDigits, rupiah } from "@/lib/format"
 import { needsProof } from "@/lib/ledger"
+import { can } from "@/lib/permissions"
 import {
   accountName, attachProof, cancelTransaction, categoryName, correctTransaction, fundName, statusLabel, useDemo,
 } from "@/lib/store"
@@ -29,7 +30,9 @@ import { cn } from "@/lib/utils"
 const TYPE_TITLE = { income: "Pemasukan", expense: "Pengeluaran", transfer: "Transfer" }
 
 export function TransactionDetail({ id }: { id: string }) {
-  const { transactions, audit } = useDemo()
+  const { transactions, audit, role } = useDemo()
+  const canWrite = can(role, "tulis")
+  const canDecide = can(role, "setujui")
   const tx = transactions.find((t) => t.id === id)
   const [correctOpen, setCorrectOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
@@ -94,8 +97,10 @@ export function TransactionDetail({ id }: { id: string }) {
         {tx.status === "menunggu" && (
           <p className="flex gap-3 rounded-xl bg-warning-surface px-4 py-3 text-sm text-pretty">
             <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-            Belum mengubah saldo. Menunggu keputusan Ketua DKM di{" "}
-            <Link href="/persetujuan" className="font-medium underline underline-offset-4">Persetujuan</Link>.
+            <span>
+              {canDecide ? "Belum mengubah saldo. Menunggu keputusan Anda di " : "Belum mengubah saldo. Menunggu keputusan Ketua DKM di "}
+              <Link href="/persetujuan" className="font-medium underline underline-offset-4">Persetujuan</Link>.
+            </span>
           </p>
         )}
 
@@ -127,7 +132,7 @@ export function TransactionDetail({ id }: { id: string }) {
           {needsProof(tx) && (
             <p className="mt-2 flex items-center gap-2 text-sm text-warning">
               <TriangleAlert className="size-4" aria-hidden />
-              Belum ada bukti. Lampirkan agar laporan lengkap.
+              {canWrite ? "Belum ada bukti. Lampirkan agar laporan lengkap." : "Belum ada bukti. Bendahara perlu melampirkannya."}
             </p>
           )}
           {tx.proofs.length > 0 && (
@@ -140,7 +145,7 @@ export function TransactionDetail({ id }: { id: string }) {
               ))}
             </ul>
           )}
-          {!closed && (
+          {!closed && canWrite && (
             <div className="mt-3 grid grid-cols-2 gap-2">
               {[
                 { label: "Ambil foto", icon: Camera, capture: true },
@@ -172,7 +177,13 @@ export function TransactionDetail({ id }: { id: string }) {
           )}
         </section>
 
-        {!closed && (
+        {!closed && !canWrite && (
+          <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground text-pretty">
+            Anda melihat sebagai Ketua DKM (hanya baca). Koreksi, pembatalan, dan bukti diurus Bendahara; semua perubahannya tercatat di histori di bawah.
+          </p>
+        )}
+
+        {!closed && canWrite && (
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant="outline"
