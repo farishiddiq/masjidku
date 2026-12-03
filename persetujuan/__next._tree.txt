@@ -1,6 +1,6 @@
-:HL["/masjidku/_next/static/chunks/0zjwwbmc_s2s-.css","style"]
+:HL["/masjidku/_next/static/chunks/0j3-i_h3lq6i9.css","style"]
 :HL["/masjidku/_next/static/media/48eea41d8317494f-s.p.0wiir8udbzjvx.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 3:[["children",{"s":"__PAGE__","h":160}]]
 2:[["children",{"s":"persetujuan","h":96,"c":"$Q3"}]]
 1:[["children",{"s":"(app)","h":96,"c":"$Q2"}]]
-0:{"b":"aO86dHuQK_Zp4Syq-uR6K","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"ETAvoLK-f-QNiuT6M2h8i","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
