@@ -50,7 +50,7 @@ export function ChoiceGroup<T extends string>({
               variant === "chip" &&
                 "min-h-11 rounded-full border border-input bg-card px-4 text-foreground has-[:checked]:border-primary has-[:checked]:bg-accent has-[:checked]:text-accent-foreground",
               variant === "segment" &&
-                "min-h-11 rounded-lg px-2 text-muted-foreground has-[:checked]:bg-card has-[:checked]:text-foreground has-[:checked]:shadow-sm",
+                "min-h-11 rounded-lg px-1 text-muted-foreground has-[:checked]:bg-card has-[:checked]:text-foreground has-[:checked]:shadow-sm",
             )}
           >
             <input

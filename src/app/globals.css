@@ -31,6 +31,10 @@
   --color-negative: var(--negative);
   --color-warning: var(--warning);
   --color-warning-surface: var(--warning-surface);
+  --color-hero: var(--hero);
+  --color-hero-deep: var(--hero-deep);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-soft: var(--hero-soft);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -81,6 +85,11 @@
   --mascot-body: oklch(0.432 0.095 166.913);
   --mascot-shade: oklch(0.34 0.07 168);
   --mascot-gold: #d97706;
+  /* Kartu utama (warna kubah Kubi): teks di atasnya >= 7:1 */
+  --hero: oklch(0.38 0.085 167);
+  --hero-deep: oklch(0.3 0.065 168);
+  --hero-foreground: oklch(0.985 0.01 165);
+  --hero-soft: oklch(0.88 0.04 166);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
@@ -126,6 +135,10 @@
   --mascot-body: oklch(0.62 0.13 165);
   --mascot-shade: oklch(0.44 0.09 165);
   --mascot-gold: #d99a1c;
+  --hero: oklch(0.32 0.07 166);
+  --hero-deep: oklch(0.25 0.055 167);
+  --hero-foreground: oklch(0.985 0.01 165);
+  --hero-soft: oklch(0.86 0.04 166);
   --sidebar: oklch(0.215 0.014 165);
   --sidebar-foreground: oklch(0.95 0.01 100);
   --sidebar-primary: oklch(0.72 0.14 165);

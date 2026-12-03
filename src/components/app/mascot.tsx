@@ -115,3 +115,20 @@ export function Mascot({
     </svg>
   )
 }
+
+/** Bulan sabit emas di puncak Kubi, dipakai sebagai tanda merek kecil. Dekoratif. */
+export function Crescent({ className }: { className?: string }) {
+  const id = useId()
+  const maskId = `crescent-${id}`
+  return (
+    <svg viewBox="0 0 24 24" className={cn("size-4", className)} aria-hidden focusable="false">
+      <defs>
+        <mask id={maskId}>
+          <rect width="24" height="24" fill="white" />
+          <circle cx="16" cy="9.5" r="8" fill="black" />
+        </mask>
+      </defs>
+      <circle cx="11" cy="12" r="9" fill={GOLD} mask={`url(#${maskId})`} />
+    </svg>
+  )
+}

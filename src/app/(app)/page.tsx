@@ -1,9 +1,9 @@
 "use client"
 
 import Link from "next/link"
-import { Mascot } from "@/components/app/mascot"
+import { Crescent, Mascot } from "@/components/app/mascot"
 import { useState } from "react"
-import { ArrowDownLeft, ArrowsLeftRight as ArrowLeftRight, ArrowUpRight, ChartBar as ChartColumn, CaretRight as ChevronRight, ClockCounterClockwise as History, Clock, Paperclip, Receipt as ReceiptText, Scales, ShieldCheck, Warning } from "@phosphor-icons/react/ssr"
+import { ArrowDownLeft, ArrowsLeftRight as ArrowLeftRight, ArrowUpRight, ChartBar as ChartColumn, CheckCircle, CaretRight as ChevronRight, ClockCounterClockwise as History, Clock, Paperclip, Receipt as ReceiptText, Scales, ShieldCheck, Warning } from "@phosphor-icons/react/ssr"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { CashflowChart, CategoryBars } from "@/components/app/charts"
 import { Input } from "@/components/ui/input"
@@ -100,80 +100,104 @@ export default function DashboardPage() {
 
   const funds = allFunds.map((f) => ({ ...f, balance: fundBalance(transactions, f.id) })).filter((f) => f.balance !== 0)
 
+  const allClear = pending.length === 0 && (isKetua || missingProof.length === 0)
+
   return (
-    <div className="flex flex-col gap-6 px-4 pt-safe">
-      <header className="flex items-center justify-between pt-5">
-        <div className="min-w-0">
-          <p className="text-sm text-muted-foreground">
-            Assalamu&apos;alaikum, {ROLE_INFO[role].label}
-          </p>
-          <h1 className="truncate text-xl font-semibold">{MOSQUE.name}</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">{ROLE_INFO[role].tagline}</p>
-        </div>
-        <Link
-          href="/lainnya"
-          aria-label="Profil dan pengaturan"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          {ROLE_INFO[role].initials}
-        </Link>
-      </header>
+    <div className="flex flex-col gap-5 px-4 pt-safe">
+      {/* Kartu utama: warna kubah Kubi, Kubi berdiri di atas lengkungan arkade */}
+      <section
+        aria-labelledby="saldo-title"
+        className="relative mt-4 overflow-hidden rounded-3xl bg-gradient-to-br from-hero to-hero-deep p-5 pb-0 text-hero-foreground"
+      >
+        <svg aria-hidden focusable="false" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 w-full text-white">
+          <defs>
+            <pattern id="arcade" width="56" height="64" patternUnits="userSpaceOnUse" x="-12">
+              <path d="M0 64 V30 a28 28 0 0 1 56 0 V64" fill="currentColor" fillOpacity="0.06" stroke="currentColor" strokeOpacity="0.14" strokeWidth="1.5" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#arcade)" />
+        </svg>
 
-      {/* Saldo utama */}
-      <section aria-labelledby="saldo-title" className="rounded-2xl bg-card p-5 ring-1 ring-foreground/5">
-        <h2 id="saldo-title" className="text-sm text-muted-foreground">Total saldo</h2>
-        <p className="mt-1 text-3xl font-semibold tabular-nums">{rupiah(total)}</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Seluruh kas dan rekening ·{" "}
-          <Link href="/kas" className="font-medium text-primary underline-offset-4 hover:underline">
-            {accounts.filter((a) => !a.archived).length} rekening
+        <header className="relative flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-sm text-hero-soft">
+              <Crescent className="size-4 shrink-0" />
+              Assalamu&apos;alaikum, {ROLE_INFO[role].label}
+            </p>
+            <h1 className="mt-1 truncate text-xl font-semibold">{MOSQUE.name}</h1>
+          </div>
+          <Link
+            href="/lainnya"
+            aria-label="Profil dan pengaturan"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-semibold ring-1 ring-white/25 hover:bg-white/25 focus-visible:ring-3 focus-visible:ring-white focus-visible:outline-none"
+          >
+            {ROLE_INFO[role].initials}
           </Link>
-        </p>
+        </header>
 
-        <div className="mt-5 border-t pt-4">
-          <ChoiceGroup
-            name="periode"
-            legend="Periode ringkasan"
-            hideLegend
-            variant="segment"
-            value={period}
-            onChange={setPeriod}
-            options={[
-              { value: "hari", label: "Hari" },
-              { value: "minggu", label: "Minggu" },
-              { value: "bulan", label: "Bulan" },
-              { value: "tahun", label: "Tahun" },
-              { value: "kustom", label: "Kustom" },
-            ]}
+        <div className="relative mt-6 flex items-end justify-between gap-2">
+          <div className="min-w-0 pb-6">
+            <h2 id="saldo-title" className="text-sm text-hero-soft">Total saldo</h2>
+            <p className="mt-1 text-[1.75rem] leading-tight font-semibold tabular-nums">{rupiah(total)}</p>
+            <p className="mt-1 text-xs text-hero-soft">
+              Seluruh kas dan rekening ·{" "}
+              <Link href="/kas" className="font-medium text-hero-foreground underline underline-offset-4">
+                {accounts.filter((a) => !a.archived).length} rekening
+              </Link>
+            </p>
+          </div>
+          <Mascot
+            pose={allClear ? "cheer" : "wave"}
+            className="-mr-2 size-[6.5rem] shrink-0 text-white [--background:oklch(0.3_0.065_168)] [--mascot-body:oklch(0.95_0.035_166)] [--mascot-gold:#f2b441] [--mascot-shade:oklch(0.8_0.07_166)]"
           />
-          {period === "kustom" && (
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="rentang-dari" className="text-xs text-muted-foreground">Dari</label>
-                <Input id="rentang-dari" type="date" max={DEMO_TODAY} value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="rentang-sampai" className="text-xs text-muted-foreground">Sampai</label>
-                <Input id="rentang-sampai" type="date" max={DEMO_TODAY} value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
-              </div>
-            </div>
-          )}
-          <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">{range.label}</p>
-          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3">
-            <div>
-              <dt className="text-xs text-muted-foreground">Pemasukan</dt>
-              <dd className="text-base font-semibold text-positive tabular-nums">{rupiah(income)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Pengeluaran</dt>
-              <dd className="text-base font-semibold text-negative tabular-nums">{rupiah(expense)}</dd>
-            </div>
-            <div className="col-span-2 flex items-baseline justify-between rounded-xl bg-muted px-3 py-2">
-              <dt className="text-xs text-muted-foreground">Selisih bersih</dt>
-              <dd className="text-sm font-semibold tabular-nums">{signedRupiah(net)}</dd>
-            </div>
-          </dl>
         </div>
+      </section>
+
+      {/* Ringkasan periode */}
+      <section aria-labelledby="periode-title" className="rounded-2xl bg-card p-5 ring-1 ring-foreground/5">
+        <h2 id="periode-title" className="sr-only">Ringkasan periode</h2>
+        <ChoiceGroup
+          name="periode"
+          legend="Periode ringkasan"
+          hideLegend
+          variant="segment"
+          value={period}
+          onChange={setPeriod}
+          options={[
+            { value: "hari", label: "Hari" },
+            { value: "minggu", label: "Minggu" },
+            { value: "bulan", label: "Bulan" },
+            { value: "tahun", label: "Tahun" },
+            { value: "kustom", label: "Kustom" },
+          ]}
+        />
+        {period === "kustom" && (
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="rentang-dari" className="text-xs text-muted-foreground">Dari</label>
+              <Input id="rentang-dari" type="date" max={DEMO_TODAY} value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="rentang-sampai" className="text-xs text-muted-foreground">Sampai</label>
+              <Input id="rentang-sampai" type="date" max={DEMO_TODAY} value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
+            </div>
+          </div>
+        )}
+        <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">{range.label}</p>
+        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3">
+          <div>
+            <dt className="text-xs text-muted-foreground">Pemasukan</dt>
+            <dd className="text-base font-semibold text-positive tabular-nums">{rupiah(income)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Pengeluaran</dt>
+            <dd className="text-base font-semibold text-negative tabular-nums">{rupiah(expense)}</dd>
+          </div>
+          <div className="col-span-2 flex items-baseline justify-between rounded-xl bg-muted px-3 py-2">
+            <dt className="text-xs text-muted-foreground">Selisih bersih</dt>
+            <dd className="text-sm font-semibold tabular-nums">{signedRupiah(net)}</dd>
+          </div>
+        </dl>
       </section>
 
       {/* Aksi cepat */}
@@ -185,7 +209,7 @@ export default function DashboardPage() {
                 href={q.href}
                 className="flex flex-col items-center gap-2 rounded-2xl bg-card px-1 py-3 text-xs font-medium ring-1 ring-foreground/5 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
               >
-                <span className="relative flex size-10 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                <span className="relative flex h-12 w-10 items-center justify-center rounded-t-full rounded-b-lg bg-accent pt-1.5 text-accent-foreground">
                   <q.icon className="size-6" weight="duotone" aria-hidden />
                   {isKetua && q.href === "/persetujuan" && pending.length > 0 && (
                     <span className="absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-warning px-1 text-[0.6875rem] leading-5 font-semibold text-background tabular-nums" aria-hidden>
@@ -209,12 +233,10 @@ export default function DashboardPage() {
           <section aria-labelledby="keputusan-title">
             <h2 id="keputusan-title" className="mb-2 text-sm font-semibold">Menunggu keputusan Anda</h2>
             {pending.length === 0 ? (
-              <div className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
-                <Mascot pose="cheer" className="size-20 shrink-0 text-foreground" />
-                <p className="text-sm text-pretty">
-                  <span className="font-semibold">Tidak ada pengajuan.</span> Semua pengeluaran besar sudah diputuskan.
-                </p>
-              </div>
+              <p className="flex items-center gap-3 rounded-2xl bg-accent px-4 py-3 text-sm text-pretty text-accent-foreground">
+                <CheckCircle weight="fill" className="size-5 shrink-0 text-positive" aria-hidden />
+                <span><span className="font-semibold">Tidak ada pengajuan.</span> Semua pengeluaran besar sudah diputuskan.</span>
+              </p>
             ) : (
               <>
                 <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/5">
@@ -273,12 +295,10 @@ export default function DashboardPage() {
         <>
       {/* Semua beres */}
       {pending.length === 0 && missingProof.length === 0 && (
-        <section aria-label="Status pekerjaan" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
-          <Mascot pose="cheer" className="size-20 shrink-0 text-foreground" />
-          <p className="text-sm text-pretty">
-            <span className="font-semibold">Semua beres.</span> Tidak ada pengajuan yang menunggu dan semua pengeluaran sudah berbukti.
-          </p>
-        </section>
+        <p aria-label="Status pekerjaan" className="flex items-center gap-3 rounded-2xl bg-accent px-4 py-3 text-sm text-pretty text-accent-foreground">
+          <CheckCircle weight="fill" className="size-5 shrink-0 text-positive" aria-hidden />
+          <span><span className="font-semibold">Semua beres.</span> Tidak ada pengajuan yang menunggu dan semua pengeluaran sudah berbukti.</span>
+        </p>
       )}
 
       {/* Perlu tindakan */}
