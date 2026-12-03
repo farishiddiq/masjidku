@@ -2,21 +2,22 @@
 
 import { can } from "./permissions"
 import { useSyncExternalStore } from "react"
-import { ACCOUNTS, APPROVAL_THRESHOLD, CATEGORIES, DEMO_TODAY, FUNDS, USERS, buildSeed } from "./demo-data"
+import { DEMO_TODAY, USERS, buildSeed } from "./demo-data"
 import { rupiah } from "./format"
-import { accountBalance, fundBalance } from "./ledger"
-import type { AuditEntry, DemoState, PaymentMethod, Role, Transaction, TxType } from "./types"
+import { accountBalance, fundBalance, setMaster } from "./ledger"
+import type { Account, AuditEntry, Category, DemoState, Fund, PaymentMethod, Proof, Role, Settings, Transaction, TxType, Visibility } from "./types"
 
 /**
  * Store demo di browser (localStorage). Pengganti sementara untuk Supabase:
  * setiap aksi di sini kelak menjadi RPC/transaksi database di server.
  */
 
-const STORAGE_KEY = "masjidku-demo-v1"
+const STORAGE_KEY = "masjidku-demo-v2"
 const SEED = buildSeed()
 
 let state: DemoState = SEED
 let hydrated = false
+setMaster(SEED)
 const listeners = new Set<() => void>()
 
 function read() {
@@ -26,7 +27,10 @@ function read() {
       const raw = window.localStorage.getItem(STORAGE_KEY)
       if (raw) {
         const parsed = JSON.parse(raw) as DemoState
-        if (parsed.version === SEED.version) state = parsed
+        if (parsed.version === SEED.version) {
+          state = parsed
+          setMaster(state)
+        }
       }
     } catch {
       // data rusak: abaikan dan pakai seed
@@ -35,8 +39,18 @@ function read() {
   return state
 }
 
+/**
+ * Membaca state yang sedang aktif TANPA memicu hidrasi dari localStorage.
+ * Dipakai fungsi pembantu yang dipanggil saat render: hidrasi hanya boleh terjadi lewat
+ * useDemo() (setelah hidrasi React), supaya HTML server dan render pertama klien sama.
+ */
+function peek() {
+  return state
+}
+
 function write(next: DemoState) {
   state = next
+  setMaster(next)
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
   } catch {
@@ -80,7 +94,8 @@ export interface NewTransaction {
   method: PaymentMethod
   counterparty?: string
   description: string
-  proofs: string[]
+  proofs: Proof[]
+  visibility?: Visibility
 }
 
 export type FieldErrors = Partial<Record<keyof NewTransaction, string>>
@@ -88,6 +103,7 @@ export type FieldErrors = Partial<Record<keyof NewTransaction, string>>
 /** Validasi yang sama dipakai form (di klien) dan store (sebagai "server"). */
 export function validateTransaction(input: NewTransaction, txs: Transaction[]): FieldErrors {
   const errors: FieldErrors = {}
+  const { funds, categories } = read()
   if (!input.amount || input.amount <= 0) errors.amount = "Isi nominal lebih dari Rp0."
   if (!input.date) errors.date = "Pilih tanggal transaksi."
   else if (input.date > DEMO_TODAY) errors.date = "Tanggal tidak boleh di masa depan."
@@ -110,10 +126,13 @@ export function validateTransaction(input: NewTransaction, txs: Transaction[]): 
 
   if (input.type === "expense") {
     if (!input.description.trim()) errors.description = "Tulis keterangan singkat, misalnya barang yang dibeli."
-    const fund = FUNDS.find((f) => f.id === input.fundId)
-    if (fund?.restricted && input.categoryId && !fund.allowedCategories?.includes(input.categoryId)) {
-      const allowed = fund.allowedCategories?.map((id) => CATEGORIES.find((c) => c.id === id)?.name).join(", ")
-      errors.fundId = `${fund.name} hanya untuk: ${allowed}.`
+    const fund = funds.find((f) => f.id === input.fundId)
+    if (fund?.archived) errors.fundId = `${fund.name} sudah diarsipkan.`
+    else if (fund?.restricted && input.categoryId && !fund.allowedCategories?.includes(input.categoryId)) {
+      const allowed = fund.allowedCategories?.map((id) => categories.find((c) => c.id === id)?.name).join(", ")
+      errors.fundId = allowed
+        ? `${fund.name} hanya untuk: ${allowed}.`
+        : `Belum ada kategori yang diizinkan untuk ${fund.name}. Atur di Kas & Dana.`
     }
     if (input.amount > 0 && input.accountId && !errors.amount) {
       const available = accountBalance(txs, input.accountId)
@@ -128,7 +147,7 @@ export function validateTransaction(input: NewTransaction, txs: Transaction[]): 
 }
 
 export function needsApproval(input: Pick<NewTransaction, "type" | "amount">) {
-  return input.type === "expense" && input.amount >= APPROVAL_THRESHOLD
+  return input.type === "expense" && input.amount >= peek().settings.approvalThreshold
 }
 
 export function addTransaction(input: NewTransaction): { ok: true; tx: Transaction } | { ok: false; errors: FieldErrors } {
@@ -158,7 +177,7 @@ export function addTransaction(input: NewTransaction): { ok: true; tx: Transacti
     proofs: input.proofs,
     createdBy: currentUser(s),
     createdAt: now(),
-    visibility: "publik",
+    visibility: input.visibility ?? "samar",
   }
   const entry = audit(s, {
     action: tx.status === "menunggu" ? "Mengajukan pengeluaran" : tx.type === "transfer" ? "Melakukan transfer" : "Membuat transaksi",
@@ -171,7 +190,7 @@ export function addTransaction(input: NewTransaction): { ok: true; tx: Transacti
 
 function defaultDescription(input: NewTransaction) {
   if (input.type === "transfer") return `Transfer ${accountName(input.accountId)} ke ${accountName(input.toAccountId ?? "")}`
-  return CATEGORIES.find((c) => c.id === input.categoryId)?.name ?? "Transaksi"
+  return read().categories.find((c) => c.id === input.categoryId)?.name ?? "Transaksi"
 }
 
 function updateTx(id: string, patch: (t: Transaction) => Transaction, entry: Omit<AuditEntry, "id" | "at" | "user">) {
@@ -219,10 +238,10 @@ export function correctTransaction(id: string, amount: number, reason: string) {
   })
 }
 
-export function attachProof(id: string, fileName: string) {
-  if (!can(read().role, "tulis")) return
-  updateTx(id, (t) => ({ ...t, proofs: [...t.proofs, fileName] }), {
-    action: "Melampirkan bukti transaksi", after: fileName,
+export function attachProofs(id: string, proofs: Proof[]) {
+  if (!proofs.length || !can(read().role, "tulis")) return
+  updateTx(id, (t) => ({ ...t, proofs: [...t.proofs, ...proofs] }), {
+    action: "Melampirkan bukti transaksi", after: proofs.map((p) => p.name).join(", "),
   })
 }
 
@@ -262,14 +281,253 @@ export function resetDemo() {
 /* ------------------------------------------------------------------ */
 
 export function accountName(id: string) {
-  return ACCOUNTS.find((a) => a.id === id)?.name ?? "—"
+  return peek().accounts.find((a) => a.id === id)?.name ?? "—"
 }
 export function fundName(id?: string) {
-  return FUNDS.find((f) => f.id === id)?.name ?? "—"
+  return peek().funds.find((f) => f.id === id)?.name ?? "—"
 }
 export function categoryName(id?: string) {
-  return CATEGORIES.find((c) => c.id === id)?.name ?? "—"
+  return peek().categories.find((c) => c.id === id)?.name ?? "—"
 }
 export function statusLabel(status: Transaction["status"]) {
   return { disetujui: "Disetujui", menunggu: "Menunggu persetujuan", ditolak: "Ditolak", dibatalkan: "Dibatalkan" }[status]
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Data induk: kas/rekening, jenis dana, kategori                      */
+/* ------------------------------------------------------------------ */
+
+type Result = { ok: true } | { ok: false; error: string }
+const fail = (error: string): Result => ({ ok: false, error })
+
+function slug(name: string, taken: string[]) {
+  const base = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item"
+  let id = base
+  for (let i = 2; taken.includes(id); i++) id = `${base}-${i}`
+  return id
+}
+
+export interface NewAccount { name: string; kind: Account["kind"]; detail: string; opening: number; fundId?: string }
+
+export function addAccount(input: NewAccount): Result {
+  const s = read()
+  if (!can(s.role, "tulis")) return fail("Peran Anda tidak dapat mengelola kas.")
+  const name = input.name.trim()
+  if (!name) return fail("Isi nama kas atau rekening.")
+  if (s.accounts.some((a) => a.name.toLowerCase() === name.toLowerCase())) return fail("Nama itu sudah dipakai.")
+  if (input.opening < 0) return fail("Saldo awal tidak boleh negatif.")
+  if (input.opening > 0 && !input.fundId) return fail("Pilih jenis dana untuk saldo awal.")
+  const account: Account = { id: slug(name, s.accounts.map((a) => a.id)), name, kind: input.kind, detail: input.detail.trim(), opening: input.opening }
+  const funds = input.opening > 0
+    ? s.funds.map((f) => (f.id === input.fundId ? { ...f, opening: f.opening + input.opening } : f))
+    : s.funds
+  write({
+    ...s, accounts: [...s.accounts, account], funds,
+    audit: [audit(s, {
+      action: "Membuat kas/rekening",
+      after: `${name}${input.opening > 0 ? ` · saldo awal ${rupiah(input.opening)} (${fundName(input.fundId)})` : ""}`,
+    }), ...s.audit],
+  })
+  return { ok: true }
+}
+
+export function updateAccount(id: string, patch: { name?: string; detail?: string; archived?: boolean }): Result {
+  const s = read()
+  if (!can(s.role, "tulis")) return fail("Peran Anda tidak dapat mengelola kas.")
+  const acc = s.accounts.find((a) => a.id === id)
+  if (!acc) return fail("Kas tidak ditemukan.")
+  if (patch.name !== undefined && !patch.name.trim()) return fail("Isi nama kas atau rekening.")
+  if (patch.name && s.accounts.some((a) => a.id !== id && a.name.toLowerCase() === patch.name!.trim().toLowerCase())) return fail("Nama itu sudah dipakai.")
+  if (patch.archived && accountBalance(s.transactions, id) !== 0) return fail("Saldo harus Rp0 sebelum diarsipkan. Pindahkan dulu lewat transfer.")
+  const next = { ...acc, ...patch, name: patch.name?.trim() ?? acc.name, detail: patch.detail?.trim() ?? acc.detail }
+  const action = patch.archived === undefined ? "Mengubah kas/rekening" : patch.archived ? "Mengarsipkan kas/rekening" : "Mengaktifkan kas/rekening"
+  write({ ...s, accounts: s.accounts.map((a) => (a.id === id ? next : a)), audit: [audit(s, { action, before: acc.name, after: next.name }), ...s.audit] })
+  return { ok: true }
+}
+
+export interface FundInput { name: string; description: string; restricted: boolean; allowedCategories: string[]; rules: string }
+
+export function addFund(input: FundInput): Result {
+  const s = read()
+  if (!can(s.role, "tulis")) return fail("Peran Anda tidak dapat mengelola jenis dana.")
+  const name = input.name.trim()
+  if (!name) return fail("Isi nama jenis dana.")
+  if (s.funds.some((f) => f.name.toLowerCase() === name.toLowerCase())) return fail("Nama itu sudah dipakai.")
+  const fund: Fund = {
+    id: slug(name, s.funds.map((f) => f.id)), name, description: input.description.trim(), restricted: input.restricted,
+    allowedCategories: input.restricted ? input.allowedCategories : undefined, rules: input.rules.trim() || undefined, opening: 0,
+  }
+  write({ ...s, funds: [...s.funds, fund], audit: [audit(s, { action: "Membuat jenis dana", after: `${name}${input.restricted ? " (terbatas)" : ""}` }), ...s.audit] })
+  return { ok: true }
+}
+
+export function updateFund(id: string, patch: Partial<FundInput> & { archived?: boolean }, reason?: string): Result {
+  const s = read()
+  if (!can(s.role, "tulis")) return fail("Peran Anda tidak dapat mengelola jenis dana.")
+  const fund = s.funds.find((f) => f.id === id)
+  if (!fund) return fail("Jenis dana tidak ditemukan.")
+  if (patch.name !== undefined && !patch.name.trim()) return fail("Isi nama jenis dana.")
+  if (patch.name && s.funds.some((f) => f.id !== id && f.name.toLowerCase() === patch.name!.trim().toLowerCase())) return fail("Nama itu sudah dipakai.")
+  if (patch.archived && fundBalance(s.transactions, id) !== 0) return fail("Saldo dana harus Rp0 sebelum diarsipkan.")
+  const restricted = patch.restricted ?? fund.restricted
+  const next: Fund = {
+    ...fund,
+    name: patch.name?.trim() ?? fund.name,
+    description: patch.description?.trim() ?? fund.description,
+    restricted,
+    allowedCategories: restricted ? (patch.allowedCategories ?? fund.allowedCategories ?? []) : undefined,
+    rules: patch.rules !== undefined ? patch.rules.trim() || undefined : fund.rules,
+    archived: patch.archived ?? fund.archived,
+  }
+  const changes: string[] = []
+  if (next.name !== fund.name) changes.push(`nama: ${fund.name} → ${next.name}`)
+  if (next.restricted !== fund.restricted) changes.push(next.restricted ? "dijadikan terbatas" : "dibuat tidak terbatas")
+  if (JSON.stringify(next.allowedCategories ?? []) !== JSON.stringify(fund.allowedCategories ?? [])) {
+    changes.push(`kategori diizinkan: ${(next.allowedCategories ?? []).map((c) => categoryName(c)).join(", ") || "tidak ada"}`)
+  }
+  if (next.description !== fund.description) changes.push("deskripsi diubah")
+  if (next.rules !== fund.rules) changes.push("aturan penggunaan diubah")
+  const action = patch.archived === undefined ? "Mengubah jenis dana" : patch.archived ? "Mengarsipkan jenis dana" : "Mengaktifkan jenis dana"
+  write({
+    ...s, funds: s.funds.map((f) => (f.id === id ? next : f)),
+    audit: [audit(s, { action, before: fund.name, after: changes.join("; ") || next.name, reason: reason || undefined }), ...s.audit],
+  })
+  return { ok: true }
+}
+
+export function addCategory(input: { name: string; type: "income" | "expense"; defaultFund: string }): Result {
+  const s = read()
+  if (!can(s.role, "tulis")) return fail("Peran Anda tidak dapat mengelola kategori.")
+  const name = input.name.trim()
+  if (!name) return fail("Isi nama kategori.")
+  if (s.categories.some((c) => c.type === input.type && c.name.toLowerCase() === name.toLowerCase())) return fail("Kategori itu sudah ada.")
+  if (!s.funds.some((f) => f.id === input.defaultFund)) return fail("Pilih jenis dana bawaan.")
+  const cat: Category = { id: slug(name, s.categories.map((c) => c.id)), name, type: input.type, defaultFund: input.defaultFund }
+  write({ ...s, categories: [...s.categories, cat], audit: [audit(s, { action: "Mengubah kategori", before: "—", after: `Menambah ${input.type === "income" ? "pemasukan" : "pengeluaran"}: ${name}` }), ...s.audit] })
+  return { ok: true }
+}
+
+export function updateCategory(id: string, patch: { name?: string; defaultFund?: string; archived?: boolean }): Result {
+  const s = read()
+  if (!can(s.role, "tulis")) return fail("Peran Anda tidak dapat mengelola kategori.")
+  const cat = s.categories.find((c) => c.id === id)
+  if (!cat) return fail("Kategori tidak ditemukan.")
+  if (patch.name !== undefined && !patch.name.trim()) return fail("Isi nama kategori.")
+  const next = { ...cat, ...patch, name: patch.name?.trim() ?? cat.name }
+  write({ ...s, categories: s.categories.map((c) => (c.id === id ? next : c)), audit: [audit(s, { action: "Mengubah kategori", before: cat.name, after: next.archived && !cat.archived ? `${next.name} diarsipkan` : next.name }), ...s.audit] })
+  return { ok: true }
+}
+
+/* ------------------------------------------------------------------ */
+/* Edit transaksi (kategori, dana, keterangan, visibilitas publik)     */
+/* ------------------------------------------------------------------ */
+
+export interface TxEdit { categoryId?: string; fundId?: string; description?: string; counterparty?: string; visibility?: Visibility }
+
+const VISIBILITY_LABEL: Record<Visibility, string> = { tampil: "Tampil lengkap", samar: "Disamarkan (hanya kategori)", agregat: "Hanya total agregat" }
+export const visibilityLabel = (v: Visibility) => VISIBILITY_LABEL[v]
+
+export function editTransaction(id: string, edit: TxEdit, reason: string): Result {
+  const s = read()
+  if (!can(s.role, "tulis")) return fail("Peran Anda tidak dapat mengubah transaksi.")
+  const tx = s.transactions.find((t) => t.id === id)
+  if (!tx) return fail("Transaksi tidak ditemukan.")
+  if (tx.status === "dibatalkan" || tx.status === "ditolak") return fail("Transaksi yang sudah dibatalkan atau ditolak tidak dapat diubah.")
+  if (!reason.trim()) return fail("Tulis alasan perubahan.")
+
+  const next: Transaction = { ...tx }
+  const before: string[] = []
+  const after: string[] = []
+  const note = (label: string, b: string, a: string) => { before.push(`${label}: ${b || "—"}`); after.push(`${label}: ${a || "—"}`) }
+
+  if (tx.type !== "transfer") {
+    if (edit.categoryId !== undefined && edit.categoryId !== tx.categoryId) {
+      const cat = s.categories.find((c) => c.id === edit.categoryId)
+      if (!cat || cat.type !== (tx.type === "income" ? "income" : "expense")) return fail("Kategori tidak sesuai jenis transaksi.")
+      note("Kategori", categoryName(tx.categoryId), cat.name)
+      next.categoryId = cat.id
+    }
+    if (edit.fundId !== undefined && edit.fundId !== tx.fundId) {
+      const fund = s.funds.find((f) => f.id === edit.fundId)
+      if (!fund) return fail("Pilih jenis dana.")
+      if (tx.type === "expense" && fundBalance(s.transactions.filter((t) => t.id !== id), fund.id) < tx.amount && tx.status === "disetujui") {
+        return fail(`Saldo ${fund.name} tidak cukup untuk memindahkan pengeluaran ini.`)
+      }
+      note("Jenis dana", fundName(tx.fundId), fund.name)
+      next.fundId = fund.id
+    }
+    if (tx.type === "expense") {
+      const fund = s.funds.find((f) => f.id === next.fundId)
+      if (fund?.restricted && next.categoryId && !fund.allowedCategories?.includes(next.categoryId)) {
+        return fail(`${fund.name} tidak boleh dipakai untuk kategori ${categoryName(next.categoryId)}.`)
+      }
+    }
+  }
+  if (edit.description !== undefined && edit.description.trim() !== tx.description) {
+    if (tx.type === "expense" && !edit.description.trim()) return fail("Keterangan pengeluaran wajib diisi.")
+    note("Keterangan", tx.description, edit.description.trim())
+    next.description = edit.description.trim()
+  }
+  if (edit.counterparty !== undefined && (edit.counterparty.trim() || undefined) !== tx.counterparty) {
+    note(tx.type === "income" ? "Donatur" : "Penerima", tx.counterparty ?? "", edit.counterparty.trim())
+    next.counterparty = edit.counterparty.trim() || undefined
+  }
+  if (edit.visibility !== undefined && edit.visibility !== tx.visibility) {
+    note("Tampilan publik", VISIBILITY_LABEL[tx.visibility], VISIBILITY_LABEL[edit.visibility])
+    next.visibility = edit.visibility
+  }
+  if (!before.length) return fail("Tidak ada yang berubah.")
+
+  const only = before.length === 1 ? before[0].split(":")[0] : ""
+  const action = only === "Kategori" ? "Mengubah kategori transaksi" : only === "Jenis dana" ? "Mengubah jenis dana transaksi" : only === "Tampilan publik" ? "Mengubah tampilan publik" : "Mengedit transaksi"
+  write({
+    ...s, transactions: s.transactions.map((t) => (t.id === id ? next : t)),
+    audit: [audit(s, { action, txId: id, before: before.join("; "), after: after.join("; "), reason: reason.trim() }), ...s.audit],
+  })
+  return { ok: true }
+}
+
+/* ------------------------------------------------------------------ */
+/* Pengaturan & cadangan                                               */
+/* ------------------------------------------------------------------ */
+
+export function updateSettings(patch: Partial<Settings>, reason: string): Result {
+  const s = read()
+  if (!can(s.role, "pengaturan")) return fail("Hanya Ketua DKM yang dapat mengubah pengaturan.")
+  const next = { ...s.settings, ...patch }
+  if (!(next.approvalThreshold > 0)) return fail("Batas persetujuan harus lebih dari Rp0.")
+  if (next.lowBalance < 0) return fail("Batas saldo menipis tidak boleh negatif.")
+  if (!(next.reconcileDays >= 1)) return fail("Pengingat rekonsiliasi minimal 1 hari.")
+  if (!reason.trim()) return fail("Tulis alasan perubahan, misalnya keputusan rapat.")
+  const labels: [keyof Settings, string, (n: number) => string][] = [
+    ["approvalThreshold", "Batas persetujuan", rupiah], ["lowBalance", "Saldo kas menipis", rupiah], ["reconcileDays", "Pengingat rekonsiliasi", (n) => `${n} hari`],
+  ]
+  const changed = labels.filter(([k]) => next[k] !== s.settings[k])
+  if (!changed.length) return fail("Tidak ada yang berubah.")
+  write({
+    ...s, settings: next,
+    audit: [audit(s, {
+      action: "Mengubah pengaturan",
+      before: changed.map(([k, l, f]) => `${l}: ${f(s.settings[k])}`).join("; "),
+      after: changed.map(([k, l, f]) => `${l}: ${f(next[k])}`).join("; "),
+      reason: reason.trim(),
+    }), ...s.audit],
+  })
+  return { ok: true }
+}
+
+export function exportBackup() {
+  return JSON.stringify({ app: "masjidku", exportedAt: now(), state: read() }, null, 2)
+}
+
+export function importBackup(json: string): Result {
+  let data: { app?: string; state?: DemoState }
+  try { data = JSON.parse(json) } catch { return fail("Berkas bukan cadangan MasjidKu yang valid.") }
+  const st = data.state
+  if (data.app !== "masjidku" || !st || st.version !== SEED.version) return fail("Cadangan ini dari versi lain atau rusak.")
+  if (![st.accounts, st.funds, st.categories, st.transactions, st.audit].every(Array.isArray) || !st.settings) return fail("Isi cadangan tidak lengkap.")
+  const s = read()
+  write({ ...st, role: s.role, audit: [audit(s, { action: "Memulihkan cadangan data", after: `${st.transactions.length} transaksi` }), ...st.audit] })
+  return { ok: true }
 }

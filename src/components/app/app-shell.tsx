@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Suspense } from "react"
-import { ChartBar as ChartColumn, DotsThree as Ellipsis, Globe, ClockCounterClockwise as History, House, Bank as Landmark, Plus, Receipt as ReceiptText, ShieldCheck } from "@phosphor-icons/react/ssr"
+import { ChartBar as ChartColumn, DotsThree as Ellipsis, Globe, ClockCounterClockwise as History, House, Bank as Landmark, Paperclip, Plus, Receipt as ReceiptText, ShieldCheck } from "@phosphor-icons/react/ssr"
 import { cn } from "@/lib/utils"
 import { MOSQUE } from "@/lib/demo-data"
 import { can, ROLE_INFO } from "@/lib/permissions"
@@ -36,6 +36,7 @@ function desktopNav(role: Role): NavItem[] {
     { href: "/transaksi", label: "Transaksi", icon: ReceiptText },
     { href: "/kas", label: "Kas & Dana", icon: Landmark },
     { href: "/laporan", label: "Laporan", icon: ChartColumn },
+    { href: "/bukti", label: "Bukti transaksi", icon: Paperclip },
     { href: "/persetujuan", label: role === "ketua" ? "Persetujuan" : "Status persetujuan", icon: ShieldCheck },
     ...(can(role, "audit") ? [{ href: "/audit", label: "Audit trail", icon: History }] : []),
     { href: "/lainnya", label: "Lainnya", icon: Ellipsis },

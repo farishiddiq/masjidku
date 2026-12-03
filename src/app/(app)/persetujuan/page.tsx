@@ -15,13 +15,12 @@ import {
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { APPROVAL_THRESHOLD } from "@/lib/demo-data"
 import { dateTime, rupiah } from "@/lib/format"
 import { approveTransaction, rejectTransaction, useDemo } from "@/lib/store"
 import type { Transaction } from "@/lib/types"
 
 export default function PersetujuanPage() {
-  const { transactions, role } = useDemo()
+  const { transactions, role, settings } = useDemo()
   const [rejecting, setRejecting] = useState<Transaction | null>(null)
   const [reason, setReason] = useState("")
   const [error, setError] = useState("")
@@ -44,7 +43,7 @@ export default function PersetujuanPage() {
       <PageHeader title="Persetujuan" subtitle={<span className="tabular-nums">{pending.length} menunggu</span>} backHref="/lainnya" />
       <div className="flex flex-col gap-4 px-4 pt-2">
         <p className="text-sm text-muted-foreground text-pretty">
-          Pengeluaran mulai {rupiah(APPROVAL_THRESHOLD)} perlu persetujuan Ketua DKM sebelum dibukukan.
+          Pengeluaran mulai {rupiah(settings.approvalThreshold)} perlu persetujuan Ketua DKM sebelum dibukukan.
         </p>
 
         {!canDecide && pending.length > 0 && (

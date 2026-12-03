@@ -1,4 +1,4 @@
-import type { Account, AuditEntry, Category, DemoState, Fund, Transaction } from "./types"
+import type { Account, AuditEntry, Category, DemoState, Fund, Proof, Transaction } from "./types"
 
 /**
  * DATA DEMO — terisolasi untuk prototipe UI.
@@ -45,6 +45,11 @@ export const FUNDS: Fund[] = [
     id: "wakaf", name: "Dana Wakaf", description: "Pengelolaan wakaf sesuai ketentuan", restricted: true,
     allowedCategories: ["pembangunan"], opening: 0,
   },
+  { id: "qurban", name: "Dana Qurban", description: "Kegiatan Idul Adha", restricted: false, opening: 0 },
+  {
+    id: "khusus", name: "Dana Khusus", description: "Sesuai amanah donatur", restricted: true,
+    allowedCategories: [], rules: "Hanya untuk peruntukan yang disebut donatur. Tentukan kategori yang diizinkan.", opening: 0,
+  },
 ]
 
 export const CATEGORIES: Category[] = [
@@ -55,6 +60,7 @@ export const CATEGORIES: Category[] = [
   { id: "wakaf", name: "Wakaf", type: "income", defaultFund: "wakaf" },
   { id: "zakat", name: "Zakat", type: "income", defaultFund: "zakat" },
   { id: "donasi-ramadan", name: "Donasi Ramadan", type: "income", defaultFund: "ramadan" },
+  { id: "donasi-idul-adha", name: "Donasi Idul Adha", type: "income", defaultFund: "qurban" },
   { id: "sponsor", name: "Sponsor", type: "income", defaultFund: "pendidikan" },
   { id: "pendapatan-lain", name: "Pendapatan Lainnya", type: "income", defaultFund: "operasional" },
 
@@ -68,6 +74,8 @@ export const CATEGORIES: Category[] = [
   { id: "perawatan", name: "Perawatan", type: "expense", defaultFund: "pembangunan" },
   { id: "pembangunan", name: "Pembangunan", type: "expense", defaultFund: "pembangunan" },
   { id: "kegiatan", name: "Kegiatan", type: "expense", defaultFund: "operasional" },
+  { id: "ramadan", name: "Ramadan", type: "expense", defaultFund: "ramadan" },
+  { id: "idul-adha", name: "Idul Adha", type: "expense", defaultFund: "qurban" },
   { id: "pendidikan", name: "Pendidikan", type: "expense", defaultFund: "pendidikan" },
   { id: "sosial", name: "Sosial", type: "expense", defaultFund: "sosial" },
   { id: "konsumsi", name: "Konsumsi", type: "expense", defaultFund: "operasional" },
@@ -113,6 +121,22 @@ function weekdaysOf(y: number, m: number, weekday: number) {
 type Draft = Omit<Transaction, "id" | "number" | "createdBy" | "createdAt" | "visibility"> &
   Partial<Pick<Transaction, "visibility">>
 
+/** Rekonsiliasi contoh Kas Masjid 27 Nov: saldo fisik sama dengan saldo sistem pada tanggal itu. */
+function kasReconciliation(txs: Transaction[]) {
+  const asOf = "2026-11-27"
+  const system = txs.reduce((sum, t) => {
+    if (t.status !== "disetujui" || t.date > asOf) return sum
+    if (t.type === "income" && t.accountId === "kas") return sum + t.amount
+    if (t.type === "expense" && t.accountId === "kas") return sum - t.amount
+    if (t.type === "transfer") return sum + (t.toAccountId === "kas" ? t.amount : 0) - (t.accountId === "kas" ? t.amount : 0)
+    return sum
+  }, ACCOUNTS.find((a) => a.id === "kas")!.opening)
+  return {
+    id: "r-seed-kas", accountId: "kas", at: `${asOf}T16:40`, systemBalance: system, actualBalance: system,
+    reason: "", user: USERS.bendahara,
+  }
+}
+
 export function buildSeed(): DemoState {
   const rand = mulberry32(1447)
   const round = (min: number, max: number, step = 50_000) =>
@@ -120,7 +144,13 @@ export function buildSeed(): DemoState {
 
   const drafts: Draft[] = []
   const add = (d: Draft) => drafts.push(d)
-  const proof = (name: string) => [name]
+  const proof = (name: string): Proof[] => [
+    {
+      id: `p-${name}`, name, size: 0, addedAt: "2026-11-01T09:00",
+      mime: name.endsWith(".pdf") ? "application/pdf" : "image/jpeg",
+      kind: /transfer|mutasi|slip|setoran/.test(name) ? "transfer" : /nota|struk|konsumsi/.test(name) ? "nota" : /berita|penawaran/.test(name) ? "dokumen" : "kuitansi",
+    },
+  ]
 
   for (const m of [6, 7, 8, 9, 10, 11]) {
     const y = 2026
@@ -255,7 +285,7 @@ export function buildSeed(): DemoState {
     const key = prefix + ym
     counters[key] = (counters[key] ?? 0) + 1
     return {
-      visibility: "publik",
+      visibility: "samar",
       ...d,
       id: `t${i + 1}`,
       number: `${prefix}-${ym}-${String(counters[key]).padStart(3, "0")}`,
@@ -282,17 +312,21 @@ export function buildSeed(): DemoState {
     })
   }
   audit.push(
-    { id: "a-rec", at: "2026-11-27T16:40", user: USERS.bendahara, action: "Rekonsiliasi Kas Masjid", before: "Sistem", after: "Sesuai, tanpa selisih" },
+    { id: "a-rec", at: "2026-11-27T16:40", user: USERS.bendahara, action: "Rekonsiliasi Kas Masjid", before: "Sesuai sistem", after: "Sesuai, tanpa selisih" },
     { id: "a-role", at: "2026-11-02T09:05", user: USERS.ketua, action: "Mengubah batas persetujuan", before: "Rp1.000.000", after: "Rp500.000", reason: "Keputusan rapat pengurus" },
   )
   audit.sort((a, b) => b.at.localeCompare(a.at))
 
   return {
-    version: 1,
+    version: 2,
     role: "bendahara",
+    accounts: ACCOUNTS.map((a) => ({ ...a })),
+    funds: FUNDS.map((f) => ({ ...f })),
+    categories: CATEGORIES.map((c) => ({ ...c })),
+    settings: { approvalThreshold: APPROVAL_THRESHOLD, lowBalance: 1_000_000, reconcileDays: 14 },
     transactions,
     audit,
-    reconciliations: [],
+    reconciliations: [kasReconciliation(transactions)],
     seq: transactions.length,
   }
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useState } from "react"
-import { CaretRight as ChevronRight, Globe, ClockCounterClockwise as History, Bank as Landmark, QrCode, ArrowCounterClockwise as RotateCcw, ShieldCheck, UsersThree } from "@phosphor-icons/react/ssr"
+import { CaretRight as ChevronRight, Globe, ClockCounterClockwise as History, Bank as Landmark, QrCode, ArrowCounterClockwise as RotateCcw, Gear, Paperclip, ShieldCheck, UsersThree } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { PageHeader } from "@/components/app/page-header"
@@ -34,6 +34,8 @@ export default function LainnyaPage() {
       badge: pending,
     },
     ...(can(role, "audit") ? [{ href: "/audit", label: "Audit trail", hint: "Aktivitas bendahara & seluruh perubahan", icon: History }] : []),
+    { href: "/bukti", label: "Bukti transaksi", hint: "Foto kuitansi, nota, dan dokumen", icon: Paperclip },
+    { href: "/pengaturan", label: "Pengaturan", hint: isKetua ? "Batas persetujuan, pengingat, cadangan" : "Aturan berlaku & cadangan data", icon: Gear },
     { href: "/peran", label: "Peran & hak akses", hint: isKetua ? "Hak akses & anggota pengurus" : "Apa yang dapat Anda lakukan", icon: UsersThree },
     { href: "/transparansi", label: "QR transparansi", hint: "Cetak untuk papan & kotak infak", icon: QrCode },
     { href: "/publik", label: "Halaman publik", hint: "Tampilan untuk jamaah", icon: Globe },

@@ -4,6 +4,16 @@ Prototipe aplikasi pencatatan keuangan masjid, mobile-first. Semua data di sini 
 
 Demo: https://farishiddiq.github.io/masjidku/
 
+## Fitur (sesuai PRD)
+
+Dashboard (periode + rentang kustom, grafik arus kas & kategori, pengingat) · catat pemasukan/pengeluaran/transfer ·
+kas & rekening (tambah, saldo awal, arsip, rekonsiliasi + histori) · jenis dana terbatas + aturan · kategori ·
+riwayat dengan filter lengkap, ekspor Excel/CSV, cetak · bukti nyata (foto dikompres, pratinjau, unduh) ·
+koreksi & edit dengan audit trail · persetujuan dengan batas yang bisa diatur · laporan bulanan/tahunan/kategori/dana/kas
+(Excel .xlsx, CSV, PDF) · halaman publik + QR · peran Bendahara vs Ketua DKM · mode gelap · cadangan data.
+
+Belum (butuh backend): login/auth, Supabase + RLS, storage bukti privat, validasi server, rate limiting, backup otomatis.
+
 ## Menjalankan
 
 ```bash

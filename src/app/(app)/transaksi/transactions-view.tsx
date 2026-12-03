@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation"
 import { Mascot } from "@/components/app/mascot"
 import { useState } from "react"
-import { MagnifyingGlass as Search, SlidersHorizontal, X } from "@phosphor-icons/react/ssr"
+import { FileXls, MagnifyingGlass as Search, Printer, SlidersHorizontal, FileCsv, X } from "@phosphor-icons/react/ssr"
 import { NativeSelect } from "@/components/app/native-select"
 import { PageHeader } from "@/components/app/page-header"
 import { TransactionRow } from "@/components/app/transaction-row"
@@ -11,10 +11,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { ACCOUNTS, CATEGORIES, FUNDS, METHODS } from "@/lib/demo-data"
-import { dayDate, rupiah } from "@/lib/format"
+import { DEMO_TODAY, METHODS, MOSQUE } from "@/lib/demo-data"
+import { type Cell, downloadCsv, downloadXlsx } from "@/lib/export"
+import { dayDate, longDate, rupiah } from "@/lib/format"
 import { needsProof } from "@/lib/ledger"
-import { useDemo } from "@/lib/store"
+import { accountName, categoryName, fundName, statusLabel, useDemo } from "@/lib/store"
 import type { Transaction } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -28,8 +29,8 @@ const QUICK_FILTERS = [
 ] as const
 type QuickFilter = (typeof QUICK_FILTERS)[number]["id"]
 
-type Advanced = { fund: string; account: string; category: string; method: string }
-const EMPTY: Advanced = { fund: "", account: "", category: "", method: "" }
+type Advanced = { fund: string; account: string; category: string; method: string; status: string; proof: string; from: string; to: string }
+const EMPTY: Advanced = { fund: "", account: "", category: "", method: "", status: "", proof: "", from: "", to: "" }
 
 function matchQuick(t: Transaction, f: QuickFilter) {
   switch (f) {
@@ -45,10 +46,13 @@ function matchQuick(t: Transaction, f: QuickFilter) {
 export function TransactionsView() {
   const params = useSearchParams()
   const initial = (QUICK_FILTERS.find((f) => f.id === params.get("filter"))?.id ?? "semua") as QuickFilter
-  const { transactions } = useDemo()
+  const { transactions, accounts: allAccounts, funds: allFunds, categories: allCategories } = useDemo()
+  const accounts = allAccounts
+  const funds = allFunds
+  const categories = allCategories
   const [quick, setQuick] = useState<QuickFilter>(initial)
   const [query, setQuery] = useState("")
-  const [advanced, setAdvanced] = useState<Advanced>(EMPTY)
+  const [advanced, setAdvanced] = useState<Advanced>({ ...EMPTY, fund: params.get("dana") ?? "", account: params.get("kas") ?? "" })
   const [draft, setDraft] = useState<Advanced>(EMPTY)
   const [sheetOpen, setSheetOpen] = useState(false)
 
@@ -60,6 +64,10 @@ export function TransactionsView() {
     .filter((t) => !advanced.account || t.accountId === advanced.account || t.toAccountId === advanced.account)
     .filter((t) => !advanced.category || t.categoryId === advanced.category)
     .filter((t) => !advanced.method || t.method === advanced.method)
+    .filter((t) => !advanced.status || t.status === advanced.status)
+    .filter((t) => !advanced.proof || (advanced.proof === "ada" ? t.proofs.length > 0 : t.proofs.length === 0))
+    .filter((t) => !advanced.from || t.date >= advanced.from)
+    .filter((t) => !advanced.to || t.date <= advanced.to)
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
 
   const groups: { date: string; items: Transaction[] }[] = []
@@ -70,6 +78,19 @@ export function TransactionsView() {
   }
 
   const activeAdvanced = Object.values(advanced).filter(Boolean).length
+
+  function exportRows(): Cell[][] {
+    const head: Cell[] = ["No. transaksi", "Tanggal", "Jenis", "Kategori", "Jenis dana", "Kas / rekening", "Ke rekening", "Keterangan", "Donatur / penerima", "Metode", "Status", "Jumlah bukti", "Pemasukan", "Pengeluaran", "Transfer"]
+    const body = filtered.map((t): Cell[] => [
+      t.number, t.date, { income: "Pemasukan", expense: "Pengeluaran", transfer: "Transfer" }[t.type],
+      t.type === "transfer" ? "" : categoryName(t.categoryId), t.type === "transfer" ? "" : fundName(t.fundId),
+      accountName(t.accountId), t.toAccountId ? accountName(t.toAccountId) : "", t.description, t.counterparty ?? "",
+      METHODS.find((m) => m.id === t.method)?.name ?? t.method, statusLabel(t.status), t.proofs.length,
+      t.type === "income" ? t.amount : null, t.type === "expense" ? t.amount : null, t.type === "transfer" ? t.amount : null,
+    ])
+    return [head.map((h) => ({ v: String(h), b: true })), ...body]
+  }
+  const exportName = `riwayat-transaksi-${DEMO_TODAY}`
   const resetAll = () => {
     setQuick("semua")
     setQuery("")
@@ -78,6 +99,12 @@ export function TransactionsView() {
 
   return (
     <>
+      <div className="hidden px-4 pb-2 print:block">
+        <p className="text-lg font-semibold">{MOSQUE.name}</p>
+        <p className="text-sm">{MOSQUE.address}</p>
+        <p className="mt-2 text-base font-semibold">Riwayat transaksi · {filtered.length} transaksi</p>
+        <p className="text-xs">Dicetak {longDate(DEMO_TODAY)}</p>
+      </div>
       <PageHeader
         title="Transaksi"
         subtitle={<span className="tabular-nums">{filtered.length} transaksi</span>}
@@ -163,27 +190,44 @@ export function TransactionsView() {
             )
           })
         )}
+
+        {filtered.length > 0 && (
+          <div data-print-hide className="grid grid-cols-3 gap-2">
+            <Button variant="outline" onClick={() => downloadXlsx(exportName, [{ name: "Transaksi", rows: exportRows(), widths: [16, 12, 12, 18, 18, 16, 16, 36, 20, 14, 18, 8, 14, 14, 14] }])}>
+              <FileXls aria-hidden />
+              Excel
+            </Button>
+            <Button variant="outline" onClick={() => downloadCsv(exportName, exportRows())}>
+              <FileCsv aria-hidden />
+              CSV
+            </Button>
+            <Button variant="outline" onClick={() => window.print()}>
+              <Printer aria-hidden />
+              Cetak
+            </Button>
+          </div>
+        )}
       </div>
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent side="bottom" className="max-h-[85dvh] rounded-t-2xl pb-safe">
           <SheetHeader>
             <SheetTitle>Filter lanjutan</SheetTitle>
-            <SheetDescription>Persempit daftar berdasarkan dana, kas, kategori, atau metode.</SheetDescription>
+            <SheetDescription>Persempit daftar berdasarkan tanggal, dana, kas, kategori, metode, status, atau bukti.</SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-4 overflow-y-auto px-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="f-dana">Jenis dana</Label>
               <NativeSelect id="f-dana" value={draft.fund} onChange={(e) => setDraft({ ...draft, fund: e.target.value })}>
                 <option value="">Semua dana</option>
-                {FUNDS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                {funds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </NativeSelect>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="f-kas">Kas / rekening</Label>
               <NativeSelect id="f-kas" value={draft.account} onChange={(e) => setDraft({ ...draft, account: e.target.value })}>
                 <option value="">Semua kas & rekening</option>
-                {ACCOUNTS.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </NativeSelect>
             </div>
             <div className="flex flex-col gap-2">
@@ -191,10 +235,10 @@ export function TransactionsView() {
               <NativeSelect id="f-kategori" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })}>
                 <option value="">Semua kategori</option>
                 <optgroup label="Pemasukan">
-                  {CATEGORIES.filter((c) => c.type === "income").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {categories.filter((c) => c.type === "income").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </optgroup>
                 <optgroup label="Pengeluaran">
-                  {CATEGORIES.filter((c) => c.type === "expense").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  {categories.filter((c) => c.type === "expense").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </optgroup>
               </NativeSelect>
             </div>
@@ -204,6 +248,34 @@ export function TransactionsView() {
                 <option value="">Semua metode</option>
                 {METHODS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
               </NativeSelect>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="f-status">Status persetujuan</Label>
+              <NativeSelect id="f-status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })}>
+                <option value="">Semua status</option>
+                <option value="disetujui">Disetujui</option>
+                <option value="menunggu">Menunggu persetujuan</option>
+                <option value="ditolak">Ditolak</option>
+                <option value="dibatalkan">Dibatalkan</option>
+              </NativeSelect>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="f-bukti">Bukti transaksi</Label>
+              <NativeSelect id="f-bukti" value={draft.proof} onChange={(e) => setDraft({ ...draft, proof: e.target.value })}>
+                <option value="">Semua</option>
+                <option value="ada">Sudah ada bukti</option>
+                <option value="tanpa">Belum ada bukti</option>
+              </NativeSelect>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="f-dari">Dari tanggal</Label>
+                <Input id="f-dari" type="date" max={draft.to || undefined} value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="f-sampai">Sampai tanggal</Label>
+                <Input id="f-sampai" type="date" min={draft.from || undefined} value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
+              </div>
             </div>
           </div>
           <SheetFooter className="grid grid-cols-2 gap-2">

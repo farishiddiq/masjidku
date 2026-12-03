@@ -3,9 +3,11 @@
 import Link from "next/link"
 import { Mascot } from "@/components/app/mascot"
 import { useState } from "react"
-import { Camera, CheckCircle as CircleCheck, Clock, FileText, Paperclip, PencilSimpleLine as PencilLine, Warning as TriangleAlert, Prohibit as Ban } from "@phosphor-icons/react/ssr"
+import { CheckCircle as CircleCheck, Clock, PencilSimple, PencilSimpleLine as PencilLine, Printer, Warning as TriangleAlert, Prohibit as Ban } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
+import { NativeSelect } from "@/components/app/native-select"
 import { PageHeader } from "@/components/app/page-header"
+import { ProofList, ProofPicker } from "@/components/app/proofs"
 import { TxAmount, TxIcon } from "@/components/app/transaction-row"
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
@@ -18,19 +20,20 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { METHODS } from "@/lib/demo-data"
+import { METHODS, MOSQUE } from "@/lib/demo-data"
 import { dateTime, dayDate, formatDigits, parseDigits, rupiah } from "@/lib/format"
 import { needsProof } from "@/lib/ledger"
 import { can } from "@/lib/permissions"
 import {
-  accountName, attachProof, cancelTransaction, categoryName, correctTransaction, fundName, statusLabel, useDemo,
+  accountName, attachProofs, cancelTransaction, categoryName, correctTransaction, editTransaction, fundName, statusLabel, useDemo, visibilityLabel,
 } from "@/lib/store"
+import type { Visibility } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 const TYPE_TITLE = { income: "Pemasukan", expense: "Pengeluaran", transfer: "Transfer" }
 
 export function TransactionDetail({ id }: { id: string }) {
-  const { transactions, audit, role } = useDemo()
+  const { transactions, audit, role, categories, funds } = useDemo()
   const canWrite = can(role, "tulis")
   const canDecide = can(role, "setujui")
   const tx = transactions.find((t) => t.id === id)
@@ -39,6 +42,9 @@ export function TransactionDetail({ id }: { id: string }) {
   const [newDigits, setNewDigits] = useState("")
   const [reason, setReason] = useState("")
   const [formError, setFormError] = useState<{ amount?: string; reason?: string }>({})
+  const [editOpen, setEditOpen] = useState(false)
+  const [edit, setEdit] = useState({ categoryId: "", fundId: "", description: "", counterparty: "", visibility: "samar" as Visibility })
+  const [editError, setEditError] = useState("")
 
   if (!tx) {
     return (
@@ -72,6 +78,32 @@ export function TransactionDetail({ id }: { id: string }) {
     setCorrectOpen(false)
   }
 
+  function openEdit() {
+    setEdit({
+      categoryId: tx!.categoryId ?? "", fundId: tx!.fundId ?? "", description: tx!.description,
+      counterparty: tx!.counterparty ?? "", visibility: tx!.visibility,
+    })
+    setReason("")
+    setEditError("")
+    setEditOpen(true)
+  }
+
+  function submitEdit() {
+    const res = editTransaction(
+      tx!.id,
+      tx!.type === "transfer"
+        ? { description: edit.description, visibility: edit.visibility }
+        : { categoryId: edit.categoryId, fundId: edit.fundId, description: edit.description, counterparty: edit.counterparty, visibility: edit.visibility },
+      reason,
+    )
+    if (!res.ok) {
+      setEditError(res.error)
+      return
+    }
+    toast.success("Perubahan tersimpan", { description: "Nilai sebelum dan sesudahnya tercatat di histori." })
+    setEditOpen(false)
+  }
+
   function submitCancel() {
     if (!reason.trim()) {
       setFormError({ reason: "Alasan pembatalan wajib diisi." })
@@ -85,6 +117,11 @@ export function TransactionDetail({ id }: { id: string }) {
   return (
     <>
       <PageHeader title={TYPE_TITLE[tx.type]} subtitle={<span className="tabular-nums">{tx.number}</span>} backHref="/transaksi" />
+      <div className="hidden px-4 pb-2 print:block">
+        <p className="text-lg font-semibold">{MOSQUE.name}</p>
+        <p className="text-sm">{MOSQUE.address}</p>
+        <p className="mt-2 text-base font-semibold">Bukti transaksi {tx.number}</p>
+      </div>
 
       <div className="flex flex-col gap-4 px-4 pt-2">
         <section className="flex flex-col items-center gap-3 rounded-2xl bg-card px-4 py-6 text-center ring-1 ring-foreground/5">
@@ -123,7 +160,7 @@ export function TransactionDetail({ id }: { id: string }) {
             <Row label="Metode" value={METHODS.find((m) => m.id === tx.method)?.name ?? "—"} />
             <Row label="Dicatat oleh" value={tx.createdBy} />
             <Row label="Waktu input" value={dateTime(tx.createdAt)} />
-            <Row label="Halaman publik" value={tx.visibility === "publik" ? "Ditampilkan (tanpa nama)" : "Hanya total agregat"} />
+            <Row label="Halaman publik" value={visibilityLabel(tx.visibility)} />
           </dl>
         </section>
 
@@ -135,44 +172,18 @@ export function TransactionDetail({ id }: { id: string }) {
               {canWrite ? "Belum ada bukti. Lampirkan agar laporan lengkap." : "Belum ada bukti. Bendahara perlu melampirkannya."}
             </p>
           )}
-          {tx.proofs.length > 0 && (
-            <ul className="mt-3 flex flex-col gap-2">
-              {tx.proofs.map((name, i) => (
-                <li key={`${name}-${i}`} className="flex min-h-11 items-center gap-3 rounded-xl bg-muted px-3 text-sm">
-                  <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  <span className="truncate">{name}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="mt-3 empty:hidden">
+            <ProofList proofs={tx.proofs} />
+          </div>
           {!closed && canWrite && (
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {[
-                { label: "Ambil foto", icon: Camera, capture: true },
-                { label: "Pilih file", icon: Paperclip, capture: false },
-              ].map((opt) => (
-                <label
-                  key={opt.label}
-                  className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-input text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring"
-                >
-                  <opt.icon className="size-4" aria-hidden />
-                  {opt.label}
-                  <input
-                    type="file"
-                    accept={opt.capture ? "image/*" : "image/*,application/pdf"}
-                    capture={opt.capture ? "environment" : undefined}
-                    className="sr-only"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (file) {
-                        attachProof(tx.id, file.name)
-                        toast.success("Bukti dilampirkan", { description: file.name })
-                      }
-                      e.target.value = ""
-                    }}
-                  />
-                </label>
-              ))}
+            <div data-print-hide className="mt-3">
+              <ProofPicker
+                defaultKind={tx.type === "expense" ? "kuitansi" : "transfer"}
+                onAdd={(added) => {
+                  attachProofs(tx.id, added)
+                  toast.success(added.length > 1 ? `${added.length} bukti dilampirkan` : "Bukti dilampirkan", { description: added.map((p) => p.name).join(", ") })
+                }}
+              />
             </div>
           )}
         </section>
@@ -211,6 +222,19 @@ export function TransactionDetail({ id }: { id: string }) {
           </div>
         )}
 
+        <div data-print-hide className={cn("grid gap-2", !closed && canWrite ? "grid-cols-2" : "grid-cols-1")}>
+          {!closed && canWrite && (
+            <Button variant="outline" onClick={openEdit}>
+              <PencilSimple aria-hidden />
+              Ubah detail
+            </Button>
+          )}
+          <Button variant="outline" onClick={() => window.print()}>
+            <Printer aria-hidden />
+            Cetak
+          </Button>
+        </div>
+
         <section aria-labelledby="histori-title" className="rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
           <h2 id="histori-title" className="text-sm font-semibold">Histori perubahan</h2>
           {history.length === 0 ? (
@@ -237,6 +261,70 @@ export function TransactionDetail({ id }: { id: string }) {
           )}
         </section>
       </div>
+
+      {/* Ubah detail */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Ubah detail transaksi</DialogTitle>
+            <DialogDescription>Nominal diubah lewat Koreksi. Nilai lama dan alasan tetap tersimpan di histori.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            {tx.type !== "transfer" && (
+              <>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="e-kategori">Kategori</Label>
+                  <NativeSelect id="e-kategori" value={edit.categoryId} onChange={(e) => setEdit({ ...edit, categoryId: e.target.value })}>
+                    {categories
+                      .filter((c) => c.type === (tx.type === "income" ? "income" : "expense") && (!c.archived || c.id === tx.categoryId))
+                      .map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </NativeSelect>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="e-dana">Jenis dana</Label>
+                  <NativeSelect id="e-dana" value={edit.fundId} onChange={(e) => setEdit({ ...edit, fundId: e.target.value })}>
+                    {funds.filter((f) => !f.archived || f.id === tx.fundId).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </NativeSelect>
+                </div>
+              </>
+            )}
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="e-ket">Keterangan</Label>
+              <Textarea id="e-ket" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
+            </div>
+            {tx.type !== "transfer" && (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="e-pihak">{tx.type === "income" ? "Nama donatur" : "Nama penerima"} (opsional)</Label>
+                <Input id="e-pihak" value={edit.counterparty} onChange={(e) => setEdit({ ...edit, counterparty: e.target.value })} />
+              </div>
+            )}
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="e-publik">Di halaman jamaah</Label>
+              <NativeSelect id="e-publik" value={edit.visibility} onChange={(e) => setEdit({ ...edit, visibility: e.target.value as Visibility })}>
+                <option value="tampil">{visibilityLabel("tampil")}</option>
+                <option value="samar">{visibilityLabel("samar")}</option>
+                <option value="agregat">{visibilityLabel("agregat")}</option>
+              </NativeSelect>
+              <p className="text-xs text-muted-foreground text-pretty">Nama donatur dan penerima tidak pernah ditampilkan ke jamaah.</p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="e-alasan">Alasan perubahan</Label>
+              <Textarea
+                id="e-alasan"
+                value={reason}
+                onChange={(e) => { setReason(e.target.value); setEditError("") }}
+                aria-invalid={editError ? true : undefined}
+                aria-describedby={editError ? "e-error" : undefined}
+              />
+              {editError && <p id="e-error" role="alert" className="text-sm text-destructive">{editError}</p>}
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>Batal</DialogClose>
+            <Button onClick={submitEdit}>Simpan perubahan</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Koreksi */}
       <Dialog open={correctOpen} onOpenChange={setCorrectOpen}>

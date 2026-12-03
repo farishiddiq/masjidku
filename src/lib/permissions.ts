@@ -6,11 +6,11 @@ import type { Role } from "./types"
  *  - Ketua DKM  = pengawas: melihat semua, menyetujui pengeluaran, memantau bendahara,
  *                 audit trail, kelola pengurus. Tidak mencatat atau mengubah transaksi.
  */
-export type Capability = "tulis" | "setujui" | "audit" | "pengurus"
+export type Capability = "tulis" | "setujui" | "audit" | "pengurus" | "pengaturan"
 
 const CAN: Record<Role, Capability[]> = {
   bendahara: ["tulis"],
-  ketua: ["setujui", "audit", "pengurus"],
+  ketua: ["setujui", "audit", "pengurus", "pengaturan"],
 }
 
 export function can(role: Role, capability: Capability) {
@@ -31,5 +31,7 @@ export const PERMISSION_MATRIX: { label: string; hint?: string; bendahara: boole
   { label: "Menyetujui / menolak pengeluaran besar", bendahara: false, ketua: true, jamaah: false },
   { label: "Audit trail seluruh aktivitas", hint: "Bendahara hanya melihat histori per transaksi", bendahara: false, ketua: true, jamaah: false },
   { label: "Mengelola anggota pengurus", bendahara: false, ketua: true, jamaah: false },
+  { label: "Mengelola kas, jenis dana, dan kategori", hint: "Membuat, mengubah, mengarsipkan", bendahara: true, ketua: false, jamaah: false },
+  { label: "Mengubah pengaturan (batas persetujuan, pengingat)", bendahara: false, ketua: true, jamaah: false },
   { label: "Ringkasan keuangan publik", bendahara: true, ketua: true, jamaah: true },
 ]

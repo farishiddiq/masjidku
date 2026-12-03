@@ -1,5 +1,20 @@
 import { ACCOUNTS, CATEGORIES, FUNDS } from "./demo-data"
-import type { Transaction } from "./types"
+import type { Account, Category, Fund, Transaction } from "./types"
+
+/**
+ * Data induk (kas, dana, kategori) milik store. Store memanggil setMaster setiap kali state berubah,
+ * sehingga fungsi hitung di bawah tetap berupa fungsi murni atas daftar transaksi.
+ */
+const master: { accounts: Account[]; funds: Fund[]; categories: Category[] } = {
+  accounts: ACCOUNTS,
+  funds: FUNDS,
+  categories: CATEGORIES,
+}
+export function setMaster(next: { accounts: Account[]; funds: Fund[]; categories: Category[] }) {
+  master.accounts = next.accounts
+  master.funds = next.funds
+  master.categories = next.categories
+}
 
 /**
  * Saldo SELALU dihitung dari mutasi transaksi yang sah (status "disetujui"),
@@ -13,7 +28,7 @@ type Range = { from?: string; to?: string }
 const inRange = (date: string, { from, to }: Range) => (!from || date >= from) && (!to || date <= to)
 
 export function accountBalance(txs: Transaction[], accountId: string, upTo?: string) {
-  const opening = ACCOUNTS.find((a) => a.id === accountId)?.opening ?? 0
+  const opening = master.accounts.find((a) => a.id === accountId)?.opening ?? 0
   return txs.reduce((sum, t) => {
     if (!isPosted(t) || (upTo && t.date > upTo)) return sum
     if (t.type === "income" && t.accountId === accountId) return sum + t.amount
@@ -27,7 +42,7 @@ export function accountBalance(txs: Transaction[], accountId: string, upTo?: str
 }
 
 export function fundBalance(txs: Transaction[], fundId: string, upTo?: string) {
-  const opening = FUNDS.find((f) => f.id === fundId)?.opening ?? 0
+  const opening = master.funds.find((f) => f.id === fundId)?.opening ?? 0
   return txs.reduce((sum, t) => {
     if (!isPosted(t) || t.fundId !== fundId || (upTo && t.date > upTo)) return sum
     if (t.type === "income") return sum + t.amount
@@ -37,7 +52,7 @@ export function fundBalance(txs: Transaction[], fundId: string, upTo?: string) {
 }
 
 export function totalBalance(txs: Transaction[], upTo?: string) {
-  return ACCOUNTS.reduce((sum, a) => sum + accountBalance(txs, a.id, upTo), 0)
+  return master.accounts.reduce((sum, a) => sum + accountBalance(txs, a.id, upTo), 0)
 }
 
 export function flows(txs: Transaction[], range: Range) {
@@ -58,7 +73,7 @@ export function byCategory(txs: Transaction[], type: "income" | "expense", range
     totals.set(t.categoryId, (totals.get(t.categoryId) ?? 0) + t.amount)
   }
   return [...totals.entries()]
-    .map(([id, total]) => ({ id, name: CATEGORIES.find((c) => c.id === id)?.name ?? id, total }))
+    .map(([id, total]) => ({ id, name: master.categories.find((c) => c.id === id)?.name ?? id, total }))
     .sort((a, b) => b.total - a.total)
 }
 

@@ -3,10 +3,11 @@
 import { txHref } from "@/lib/routes"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useRef, useState } from "react"
-import { Camera, Clock, FileText, Info, Paperclip, X } from "@phosphor-icons/react/ssr"
+import { Clock, Info } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { NativeSelect } from "@/components/app/native-select"
+import { ProofList, ProofPicker } from "@/components/app/proofs"
 import { PageHeader } from "@/components/app/page-header"
 import { Button } from "@/components/ui/button"
 import {
@@ -15,14 +16,14 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { ACCOUNTS, APPROVAL_THRESHOLD, CATEGORIES, DEMO_TODAY, FUNDS, METHODS } from "@/lib/demo-data"
+import { DEMO_TODAY, METHODS } from "@/lib/demo-data"
 import { formatDigits, longDate, parseDigits, rupiah } from "@/lib/format"
 import { accountBalance } from "@/lib/ledger"
 import {
   type FieldErrors, type NewTransaction, accountName, addTransaction, categoryName, fundName,
   needsApproval, useDemo, validateTransaction,
 } from "@/lib/store"
-import type { PaymentMethod, TxType } from "@/lib/types"
+import type { Account, PaymentMethod, Proof, TxType } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 const TYPE_FROM_PARAM: Record<string, TxType> = { pemasukan: "income", pengeluaran: "expense", transfer: "transfer" }
@@ -39,17 +40,18 @@ const FIELD_TARGET: Partial<Record<keyof NewTransaction, string>> = {
   description: "#f-desc",
 }
 
-type Proof = { name: string; url: string; isImage: boolean }
 
-function methodFor(accountId: string): PaymentMethod {
-  const kind = ACCOUNTS.find((a) => a.id === accountId)?.kind
+function methodFor(accountId: string, accounts: Account[]): PaymentMethod {
+  const kind = accounts.find((a) => a.id === accountId)?.kind
   return kind === "bank" ? "transfer" : kind === "qris" ? "qris" : "tunai"
 }
 
 export function RecordForm() {
   const router = useRouter()
   const params = useSearchParams()
-  const { transactions } = useDemo()
+  const { transactions, accounts: allAccounts, funds: allFunds, categories: allCategories, settings } = useDemo()
+  const accounts = allAccounts.filter((a) => !a.archived)
+  const funds = allFunds.filter((f) => !f.archived)
 
   const [type, setType] = useState<TxType>(TYPE_FROM_PARAM[params.get("jenis") ?? ""] ?? "income")
   const [digits, setDigits] = useState("")
@@ -75,14 +77,14 @@ export function RecordForm() {
   // Kategori yang paling sering dipakai tampil lebih dulu
   const usage = new Map<string, number>()
   for (const t of transactions) if (t.categoryId) usage.set(t.categoryId, (usage.get(t.categoryId) ?? 0) + 1)
-  const categories = CATEGORIES.filter((c) => c.type === (type === "expense" ? "expense" : "income")).sort(
+  const categories = allCategories.filter((c) => !c.archived && c.type === (type === "expense" ? "expense" : "income")).sort(
     (a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0),
   )
   const visibleCategories =
     showAllCategories || categories.slice(6).some((c) => c.id === categoryId) ? categories : categories.slice(0, 6)
 
   const input: NewTransaction = {
-    type, date, amount, accountId, method, description, proofs: proofs.map((p) => p.name),
+    type, date, amount, accountId, method, description, proofs,
     toAccountId: type === "transfer" ? toAccountId : undefined,
     fundId: type === "transfer" ? undefined : fundId,
     categoryId: type === "transfer" ? undefined : categoryId,
@@ -111,7 +113,7 @@ export function RecordForm() {
     setCategoryId(id)
     clearError("categoryId")
     if (!fundTouched) {
-      setFundId(CATEGORIES.find((c) => c.id === id)?.defaultFund ?? "")
+      setFundId(allCategories.find((c) => c.id === id)?.defaultFund ?? "")
       clearError("fundId")
     }
   }
@@ -120,18 +122,11 @@ export function RecordForm() {
     setAccountId(id)
     clearError("accountId")
     clearError("amount")
-    if (!methodTouched) setMethod(methodFor(id))
+    if (!methodTouched) setMethod(methodFor(id, accounts))
   }
 
-  function addFiles(files: FileList | null) {
-    if (!files?.length) return
-    const added = [...files].map((f) => ({ name: f.name, url: URL.createObjectURL(f), isImage: f.type.startsWith("image/") }))
-    setProofs((prev) => [...prev, ...added])
-  }
-
-  function removeProof(url: string) {
-    URL.revokeObjectURL(url)
-    setProofs((prev) => prev.filter((p) => p.url !== url))
+  function removeProof(id: string) {
+    setProofs((prev) => prev.filter((p) => p.id !== id))
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -161,7 +156,6 @@ export function RecordForm() {
       return
     }
     const { tx } = result
-    proofs.forEach((p) => URL.revokeObjectURL(p.url))
     const label = TYPE_LABEL[tx.type]
     toast.success(
       tx.status === "menunggu"
@@ -257,7 +251,7 @@ export function RecordForm() {
           <p className="flex gap-3 rounded-xl bg-warning-surface px-4 py-3 text-sm text-pretty">
             <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
             <span>
-              Pengeluaran mulai {rupiah(APPROVAL_THRESHOLD)} perlu persetujuan Ketua DKM. Saldo baru berubah setelah disetujui.
+              Pengeluaran mulai {rupiah(settings.approvalThreshold)} perlu persetujuan Ketua DKM. Saldo baru berubah setelah disetujui.
             </span>
           </p>
         )}
@@ -299,7 +293,7 @@ export function RecordForm() {
                 aria-describedby={errors.fundId ? "e-f-fund" : undefined}
               >
                 <option value="" disabled>Pilih jenis dana</option>
-                {FUNDS.map((f) => (
+                {funds.map((f) => (
                   <option key={f.id} value={f.id}>{f.name}{f.restricted ? " (terbatas)" : ""}</option>
                 ))}
               </NativeSelect>
@@ -319,7 +313,7 @@ export function RecordForm() {
               aria-invalid={errors.accountId ? true : undefined}
               aria-describedby={errors.accountId ? "e-f-account" : undefined}
             >
-              {ACCOUNTS.map((a) => (
+              {accounts.map((a) => (
                 <option key={a.id} value={a.id}>{a.name} · {rupiah(accountBalance(transactions, a.id))}</option>
               ))}
             </NativeSelect>
@@ -337,7 +331,7 @@ export function RecordForm() {
                 aria-invalid={errors.toAccountId ? true : undefined}
                 aria-describedby={errors.toAccountId ? "e-f-to" : undefined}
               >
-                {ACCOUNTS.map((a) => (
+                {accounts.map((a) => (
                   <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </NativeSelect>
@@ -426,61 +420,10 @@ export function RecordForm() {
           <p className="mb-3 text-xs text-muted-foreground text-pretty">
             {type === "expense" ? "Dianjurkan. Foto kuitansi atau nota." : "Opsional. Foto, screenshot transfer, atau PDF."}
           </p>
-          {proofs.length > 0 && (
-            <ul className="mb-3 grid grid-cols-3 gap-2">
-              {proofs.map((p) => (
-                <li key={p.url} className="relative aspect-square overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/5">
-                  {p.isImage ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- pratinjau blob lokal
-                    <img src={p.url} alt={`Pratinjau ${p.name}`} className="size-full object-cover" />
-                  ) : (
-                    <span className="flex size-full flex-col items-center justify-center gap-1 p-2 text-center text-xs text-muted-foreground">
-                      <FileText className="size-6" aria-hidden />
-                      <span className="line-clamp-2 break-all">{p.name}</span>
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => removeProof(p.url)}
-                    aria-label={`Hapus ${p.name}`}
-                    className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-full bg-card/90 text-foreground ring-1 ring-foreground/10 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <X className="size-4" aria-hidden />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring">
-              <Camera className="size-4" aria-hidden />
-              Ambil foto
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="sr-only"
-                onChange={(e) => {
-                  addFiles(e.target.files)
-                  e.target.value = ""
-                }}
-              />
-            </label>
-            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring">
-              <Paperclip className="size-4" aria-hidden />
-              Pilih file
-              <input
-                type="file"
-                accept="image/*,application/pdf"
-                multiple
-                className="sr-only"
-                onChange={(e) => {
-                  addFiles(e.target.files)
-                  e.target.value = ""
-                }}
-              />
-            </label>
+          <div className="mb-3 empty:hidden">
+            <ProofList proofs={proofs} onRemove={removeProof} />
           </div>
+          <ProofPicker defaultKind={type === "income" ? "transfer" : "kuitansi"} onAdd={(added) => setProofs((prev) => [...prev, ...added])} />
         </fieldset>
 
         <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card pb-safe lg:pl-64">

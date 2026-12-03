@@ -3,20 +3,21 @@
 import Link from "next/link"
 import { Mascot } from "@/components/app/mascot"
 import { useState } from "react"
-import { ArrowDownLeft, ArrowsLeftRight as ArrowLeftRight, ArrowUpRight, ChartBar as ChartColumn, CaretRight as ChevronRight, ClockCounterClockwise as History, Clock, Paperclip, Receipt as ReceiptText, ShieldCheck } from "@phosphor-icons/react/ssr"
+import { ArrowDownLeft, ArrowsLeftRight as ArrowLeftRight, ArrowUpRight, ChartBar as ChartColumn, CaretRight as ChevronRight, ClockCounterClockwise as History, Clock, Paperclip, Receipt as ReceiptText, Scales, ShieldCheck, Warning } from "@phosphor-icons/react/ssr"
 import { ChoiceGroup } from "@/components/app/choice-group"
-import { CashflowChart } from "@/components/app/charts"
+import { CashflowChart, CategoryBars } from "@/components/app/charts"
+import { Input } from "@/components/ui/input"
 import { TransactionRow } from "@/components/app/transaction-row"
-import { ACCOUNTS, DEMO_TODAY, FUNDS, MOSQUE, USERS } from "@/lib/demo-data"
+import { DEMO_TODAY, MOSQUE, USERS } from "@/lib/demo-data"
 import { dateTime, longDate, monthLabel, monthShort, rupiah, shiftMonth, signedRupiah } from "@/lib/format"
-import { addDays, flows, fundBalance, monthRange, needsProof, totalBalance } from "@/lib/ledger"
+import { accountBalance, addDays, byCategory, flows, fundBalance, monthRange, needsProof, totalBalance } from "@/lib/ledger"
 import { can, ROLE_INFO } from "@/lib/permissions"
 import { useDemo } from "@/lib/store"
 import { cn } from "@/lib/utils"
 
-type Period = "hari" | "minggu" | "bulan" | "tahun"
+type Period = "hari" | "minggu" | "bulan" | "tahun" | "kustom"
 
-function periodRange(period: Period) {
+function periodRange(period: Period, custom: { from: string; to: string }) {
   switch (period) {
     case "hari":
       return { from: DEMO_TODAY, to: DEMO_TODAY, label: longDate(DEMO_TODAY) }
@@ -26,6 +27,11 @@ function periodRange(period: Period) {
       return { ...monthRange(DEMO_TODAY.slice(0, 7)), label: monthLabel(DEMO_TODAY.slice(0, 7)) }
     case "tahun":
       return { from: `${DEMO_TODAY.slice(0, 4)}-01-01`, to: DEMO_TODAY, label: `Tahun ${DEMO_TODAY.slice(0, 4)}` }
+    case "kustom": {
+      const from = custom.from && custom.to && custom.from > custom.to ? custom.to : custom.from || DEMO_TODAY
+      const to = custom.from && custom.to && custom.from > custom.to ? custom.from : custom.to || DEMO_TODAY
+      return { from, to, label: `${longDate(from)} – ${longDate(to)}` }
+    }
   }
 }
 
@@ -44,11 +50,12 @@ const QUICK_KETUA = [
 ]
 
 export default function DashboardPage() {
-  const { transactions, role, audit } = useDemo()
+  const { transactions, role, audit, accounts, funds: allFunds, reconciliations, settings } = useDemo()
   const isKetua = can(role, "setujui")
   const quick = isKetua ? QUICK_KETUA : QUICK_BENDAHARA
   const [period, setPeriod] = useState<Period>("bulan")
-  const range = periodRange(period)
+  const [custom, setCustom] = useState({ from: addDays(DEMO_TODAY, -29), to: DEMO_TODAY })
+  const range = periodRange(period, custom)
   const { income, expense, net } = flows(transactions, range)
   const total = totalBalance(transactions)
 
@@ -65,12 +72,33 @@ export default function DashboardPage() {
     return { key, short: monthShort(Number(key.slice(5))), label: monthLabel(key), income: f.income, expense: f.expense }
   })
 
+  const incomeCats = byCategory(transactions, "income", range)
+  const expenseCats = byCategory(transactions, "expense", range)
+
+  const reminders: { id: string; icon: typeof Clock; text: string; href: string }[] = []
+  const today = new Date(`${DEMO_TODAY}T00:00:00Z`)
+  if (Number(DEMO_TODAY.slice(8)) >= 25) {
+    reminders.push({ id: "laporan", icon: ChartColumn, text: `Laporan ${monthLabel(currentMonth)} siap dibuat dan dibagikan`, href: "/laporan" })
+  }
+  const staleAccounts = accounts.filter((a) => {
+    if (a.archived) return false
+    const last = reconciliations.find((r) => r.accountId === a.id)
+    return !last || (today.getTime() - Date.parse(`${last.at.slice(0, 10)}T00:00:00Z`)) / 86_400_000 > settings.reconcileDays
+  })
+  if (staleAccounts.length > 0) {
+    reminders.push({ id: "rekon", icon: Scales, text: `${staleAccounts.length} kas belum direkonsiliasi lebih dari ${settings.reconcileDays} hari`, href: "/kas" })
+  }
+  const lowAccounts = settings.lowBalance > 0 ? accounts.filter((a) => !a.archived && accountBalance(transactions, a.id) < settings.lowBalance && accountBalance(transactions, a.id) >= 0) : []
+  if (lowAccounts.length > 0) {
+    reminders.push({ id: "menipis", icon: Warning, text: `Saldo menipis: ${lowAccounts.map((a) => a.name).join(", ")}`, href: "/kas" })
+  }
+
   const treasurerActivity = [...audit]
     .filter((a) => a.user === USERS.bendahara)
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 4)
 
-  const funds = FUNDS.map((f) => ({ ...f, balance: fundBalance(transactions, f.id) })).filter((f) => f.balance !== 0)
+  const funds = allFunds.map((f) => ({ ...f, balance: fundBalance(transactions, f.id) })).filter((f) => f.balance !== 0)
 
   return (
     <div className="flex flex-col gap-6 px-4 pt-safe">
@@ -98,7 +126,7 @@ export default function DashboardPage() {
         <p className="mt-1 text-xs text-muted-foreground">
           Seluruh kas dan rekening ·{" "}
           <Link href="/kas" className="font-medium text-primary underline-offset-4 hover:underline">
-            {ACCOUNTS.length} rekening
+            {accounts.filter((a) => !a.archived).length} rekening
           </Link>
         </p>
 
@@ -111,12 +139,25 @@ export default function DashboardPage() {
             value={period}
             onChange={setPeriod}
             options={[
-              { value: "hari", label: "Hari ini" },
+              { value: "hari", label: "Hari" },
               { value: "minggu", label: "Minggu" },
               { value: "bulan", label: "Bulan" },
               { value: "tahun", label: "Tahun" },
+              { value: "kustom", label: "Kustom" },
             ]}
           />
+          {period === "kustom" && (
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="rentang-dari" className="text-xs text-muted-foreground">Dari</label>
+                <Input id="rentang-dari" type="date" max={DEMO_TODAY} value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="rentang-sampai" className="text-xs text-muted-foreground">Sampai</label>
+                <Input id="rentang-sampai" type="date" max={DEMO_TODAY} value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
+              </div>
+            </div>
+          )}
           <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">{range.label}</p>
           <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3">
             <div>
@@ -284,10 +325,42 @@ export default function DashboardPage() {
         </>
       )}
 
+      {/* Pengingat */}
+      {reminders.length > 0 && (
+        <section aria-labelledby="ingat-title">
+          <h2 id="ingat-title" className="mb-2 text-sm font-semibold">Pengingat</h2>
+          <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/5">
+            {reminders.map((r) => (
+              <li key={r.id}>
+                <Link href={r.href} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground" aria-hidden>
+                    <r.icon className="size-4" />
+                  </span>
+                  <span className="flex-1 text-sm text-pretty">{r.text}</span>
+                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Arus kas */}
       <section aria-labelledby="arus-title" className="rounded-2xl bg-card p-5 ring-1 ring-foreground/5">
         <h2 id="arus-title" className="mb-3 text-sm font-semibold">Arus kas 6 bulan terakhir</h2>
         <CashflowChart data={chartData} />
+      </section>
+
+      {/* Kategori */}
+      <section aria-labelledby="kat-masuk-title" className="rounded-2xl bg-card p-5 ring-1 ring-foreground/5">
+        <h2 id="kat-masuk-title" className="text-sm font-semibold">Pemasukan per kategori</h2>
+        <p className="mb-3 text-xs text-muted-foreground">{range.label}</p>
+        <CategoryBars items={incomeCats} emptyText="Belum ada pemasukan pada periode ini." />
+      </section>
+      <section aria-labelledby="kat-keluar-title" className="rounded-2xl bg-card p-5 ring-1 ring-foreground/5">
+        <h2 id="kat-keluar-title" className="text-sm font-semibold">Pengeluaran per kategori</h2>
+        <p className="mb-3 text-xs text-muted-foreground">{range.label}</p>
+        <CategoryBars items={expenseCats} emptyText="Belum ada pengeluaran pada periode ini." />
       </section>
 
       {/* Saldo per dana */}
