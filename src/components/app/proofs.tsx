@@ -12,7 +12,7 @@ import type { Proof, ProofKind } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 /** Pilih jenis bukti, lalu ambil foto atau pilih berkas (boleh banyak). */
-export function ProofPicker({ onAdd, defaultKind = "kuitansi", compact }: { onAdd: (proofs: Proof[]) => void; defaultKind?: ProofKind; compact?: boolean }) {
+export function ProofPicker({ onAdd, defaultKind = "kuitansi", compact, hideKind }: { onAdd: (proofs: Proof[]) => void; defaultKind?: ProofKind; compact?: boolean; hideKind?: boolean }) {
   const [kind, setKind] = useState<ProofKind>(defaultKind)
   const [busy, setBusy] = useState(false)
 
@@ -28,9 +28,11 @@ export function ProofPicker({ onAdd, defaultKind = "kuitansi", compact }: { onAd
   const box = "flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring"
   return (
     <div className="flex flex-col gap-2">
-      <NativeSelect aria-label="Jenis bukti" value={kind} onChange={(e) => setKind(e.target.value as ProofKind)}>
-        {PROOF_KINDS.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-      </NativeSelect>
+      {!hideKind && (
+        <NativeSelect aria-label="Jenis bukti" value={kind} onChange={(e) => setKind(e.target.value as ProofKind)}>
+          {PROOF_KINDS.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+        </NativeSelect>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <label className={cn(box, busy && "pointer-events-none opacity-60")}>
           <Camera className="size-4" aria-hidden />
@@ -43,7 +45,7 @@ export function ProofPicker({ onAdd, defaultKind = "kuitansi", compact }: { onAd
           <input type="file" accept="image/*,application/pdf" multiple className="sr-only" onChange={(e) => { handle(e.target.files); e.target.value = "" }} />
         </label>
       </div>
-      <p className="text-xs text-muted-foreground" aria-live="polite">{busy ? "Memproses file…" : "Foto dikompres otomatis. PDF maksimal 600 KB di demo."}</p>
+      <p className="text-xs text-muted-foreground" aria-live="polite">{busy ? "Memproses file…" : hideKind ? "" : "Foto dikompres otomatis. PDF maksimal 600 KB di demo."}</p>
     </div>
   )
 }

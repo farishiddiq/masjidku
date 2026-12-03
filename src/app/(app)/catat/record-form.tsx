@@ -3,7 +3,7 @@
 import { txHref } from "@/lib/routes"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useRef, useState } from "react"
-import { Clock, Info } from "@phosphor-icons/react/ssr"
+import { CaretDown, Clock, Info } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { NativeSelect } from "@/components/app/native-select"
@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { DEMO_TODAY, METHODS } from "@/lib/demo-data"
-import { formatDigits, longDate, parseDigits, rupiah } from "@/lib/format"
+import { formatDigits, longDate, parseDigits, rupiah, shortDate } from "@/lib/format"
 import { accountBalance } from "@/lib/ledger"
 import {
   type FieldErrors, type NewTransaction, accountName, addTransaction, categoryName, fundName,
@@ -39,7 +39,8 @@ const FIELD_TARGET: Partial<Record<keyof NewTransaction, string>> = {
   toAccountId: "#f-to",
   description: "#f-desc",
 }
-
+/** Isian yang disembunyikan di "Rincian lainnya" — dibuka otomatis jika ada yang perlu diperbaiki. */
+const MORE_FIELDS: (keyof NewTransaction)[] = ["fundId", "date"]
 
 function methodFor(accountId: string, accounts: Account[]): PaymentMethod {
   const kind = accounts.find((a) => a.id === accountId)?.kind
@@ -70,6 +71,7 @@ export function RecordForm() {
   const [errors, setErrors] = useState<FieldErrors>({})
   const [summary, setSummary] = useState("")
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const saving = useRef(false)
 
   const amount = Number(digits || 0)
@@ -137,7 +139,12 @@ export function RecordForm() {
     if (keys.length) {
       setSummary(`Periksa ${keys.length} isian yang ditandai.`)
       const target = keys.map((k) => FIELD_TARGET[k]).find(Boolean)
-      if (target) document.querySelector<HTMLElement>(target)?.focus()
+      const hidden = !moreOpen && keys.some((k) => MORE_FIELDS.includes(k))
+      if (hidden) setMoreOpen(true)
+      // Tunggu bagian yang tadinya tertutup ter-render sebelum memindahkan fokus
+      setTimeout(() => {
+        if (target) document.querySelector<HTMLElement>(target)?.focus()
+      }, 0)
       return
     }
     setSummary("")
@@ -266,137 +273,67 @@ export function RecordForm() {
             onChange={pickCategory}
             error={errors.categoryId}
             errorId="e-category"
+            extra={
+              !showAllCategories && categories.length > visibleCategories.length ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAllCategories(true)}
+                  className="min-h-11 rounded-full px-4 text-sm font-medium text-primary hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  Lainnya ({categories.length - visibleCategories.length})
+                </button>
+              ) : undefined
+            }
           />
         )}
-        {type !== "transfer" && !showAllCategories && categories.length > visibleCategories.length && (
-          <button
-            type="button"
-            onClick={() => setShowAllCategories(true)}
-            className="-mt-4 inline-flex min-h-11 w-fit items-center text-sm font-medium text-primary"
-          >
-            Tampilkan semua kategori ({categories.length})
-          </button>
-        )}
 
-        <div className="flex flex-col gap-4 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
-          {type !== "transfer" && (
-            <Field id="f-fund" label="Jenis dana" required error={errors.fundId}>
-              <NativeSelect
-                id="f-fund"
-                value={fundId}
-                onChange={(e) => {
-                  setFundId(e.target.value)
-                  setFundTouched(true)
-                  clearError("fundId")
-                }}
-                aria-invalid={errors.fundId ? true : undefined}
-                aria-describedby={errors.fundId ? "e-f-fund" : undefined}
-              >
-                <option value="" disabled>Pilih jenis dana</option>
-                {funds.map((f) => (
-                  <option key={f.id} value={f.id}>{f.name}{f.restricted ? " (terbatas)" : ""}</option>
-                ))}
-              </NativeSelect>
-            </Field>
-          )}
-
-          <Field
+        <Field
+          id="f-account"
+          label={type === "income" ? "Masuk ke" : type === "transfer" ? "Dari" : "Bayar dari"}
+          required
+          error={errors.accountId}
+        >
+          <NativeSelect
             id="f-account"
-            label={type === "income" ? "Masuk ke kas / rekening" : "Dari kas / rekening"}
-            required
-            error={errors.accountId}
+            value={accountId}
+            onChange={(e) => pickAccount(e.target.value)}
+            aria-invalid={errors.accountId ? true : undefined}
+            aria-describedby={errors.accountId ? "e-f-account" : undefined}
           >
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>{a.name} · {rupiah(accountBalance(transactions, a.id))}</option>
+            ))}
+          </NativeSelect>
+        </Field>
+
+        {type === "transfer" && (
+          <Field id="f-to" label="Ke" required error={errors.toAccountId}>
             <NativeSelect
-              id="f-account"
-              value={accountId}
-              onChange={(e) => pickAccount(e.target.value)}
-              aria-invalid={errors.accountId ? true : undefined}
-              aria-describedby={errors.accountId ? "e-f-account" : undefined}
+              id="f-to"
+              value={toAccountId}
+              onChange={(e) => {
+                setToAccountId(e.target.value)
+                clearError("toAccountId")
+              }}
+              aria-invalid={errors.toAccountId ? true : undefined}
+              aria-describedby={errors.toAccountId ? "e-f-to" : undefined}
             >
               {accounts.map((a) => (
-                <option key={a.id} value={a.id}>{a.name} · {rupiah(accountBalance(transactions, a.id))}</option>
+                <option key={a.id} value={a.id}>{a.name}</option>
               ))}
             </NativeSelect>
           </Field>
-
-          {type === "transfer" && (
-            <Field id="f-to" label="Ke kas / rekening" required error={errors.toAccountId}>
-              <NativeSelect
-                id="f-to"
-                value={toAccountId}
-                onChange={(e) => {
-                  setToAccountId(e.target.value)
-                  clearError("toAccountId")
-                }}
-                aria-invalid={errors.toAccountId ? true : undefined}
-                aria-describedby={errors.toAccountId ? "e-f-to" : undefined}
-              >
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>{a.name}</option>
-                ))}
-              </NativeSelect>
-            </Field>
-          )}
-
-          <Field id="f-date" label="Tanggal" required error={errors.date}>
-            <Input
-              id="f-date"
-              type="date"
-              max={DEMO_TODAY}
-              value={date}
-              onChange={(e) => {
-                setDate(e.target.value)
-                clearError("date")
-              }}
-              aria-invalid={errors.date ? true : undefined}
-              aria-describedby={errors.date ? "e-f-date" : undefined}
-            />
-          </Field>
-        </div>
-
-        <ChoiceGroup
-          name="metode"
-          legend="Metode pembayaran"
-          options={METHODS.map((m) => ({ value: m.id, label: m.name }))}
-          value={method}
-          onChange={(v) => {
-            setMethod(v)
-            setMethodTouched(true)
-          }}
-        />
+        )}
 
         {type === "transfer" && (
           <p className="flex gap-3 rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground text-pretty">
             <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-            Transfer hanya memindahkan saldo antar kas. Tidak dihitung sebagai pemasukan atau pengeluaran, dan total saldo tetap.
+            Transfer hanya memindahkan saldo antar kas. Tidak dihitung sebagai pemasukan atau pengeluaran.
           </p>
         )}
 
-        <div className="flex flex-col gap-4">
-          {type !== "transfer" && (
-            <Field
-              id="f-party"
-              label={type === "income" ? "Nama donatur" : "Nama penerima"}
-              hint={type === "income" ? "Opsional. Tidak ditampilkan di halaman publik." : "Opsional."}
-            >
-              <Input
-                id="f-party"
-                autoComplete="off"
-                value={counterparty}
-                onChange={(e) => setCounterparty(e.target.value)}
-                placeholder={type === "income" ? "Hamba Allah" : "Toko / nama penerima"}
-                aria-describedby="h-f-party"
-              />
-            </Field>
-          )}
-
-          <Field
-            id="f-desc"
-            label="Keterangan"
-            required={type === "expense"}
-            hint={type === "expense" ? undefined : "Opsional."}
-            error={errors.description}
-          >
+        {type === "expense" && (
+          <Field id="f-desc" label="Keterangan" required error={errors.description}>
             <Textarea
               id="f-desc"
               rows={2}
@@ -405,25 +342,126 @@ export function RecordForm() {
                 setDescription(e.target.value)
                 clearError("description")
               }}
-              placeholder={
-                type === "income" ? "Infak Jumat pekan ke-4" : type === "expense" ? "Pembelian sapu, pel, dan cairan pembersih" : "Setor kas ke bank"
-              }
+              placeholder="Pembelian sapu, pel, dan cairan pembersih"
               aria-invalid={errors.description ? true : undefined}
-              aria-describedby={errors.description ? "e-f-desc" : type === "expense" ? undefined : "h-f-desc"}
+              aria-describedby={errors.description ? "e-f-desc" : undefined}
             />
           </Field>
+        )}
+
+        {/* Rincian lain: sudah terisi otomatis, buka hanya jika perlu diubah */}
+        <div className="rounded-2xl bg-card ring-1 ring-foreground/5">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-expanded={moreOpen}
+            aria-controls="f-more"
+            className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 py-2 text-left focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium">Rincian lainnya</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {[
+                  type !== "transfer" && (fundId ? fundName(fundId) : "Dana belum dipilih"),
+                  date === DEMO_TODAY ? "Hari ini" : shortDate(date),
+                  METHODS.find((m) => m.id === method)?.name,
+                ].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+            <CaretDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", moreOpen && "rotate-180")} aria-hidden />
+          </button>
+
+          {moreOpen && (
+            <div id="f-more" className="flex flex-col gap-4 border-t px-4 py-4">
+              {type !== "transfer" && (
+                <Field id="f-fund" label="Jenis dana" required error={errors.fundId}>
+                  <NativeSelect
+                    id="f-fund"
+                    value={fundId}
+                    onChange={(e) => {
+                      setFundId(e.target.value)
+                      setFundTouched(true)
+                      clearError("fundId")
+                    }}
+                    aria-invalid={errors.fundId ? true : undefined}
+                    aria-describedby={errors.fundId ? "e-f-fund" : undefined}
+                  >
+                    <option value="" disabled>Pilih jenis dana</option>
+                    {funds.map((f) => (
+                      <option key={f.id} value={f.id}>{f.name}{f.restricted ? " (terbatas)" : ""}</option>
+                    ))}
+                  </NativeSelect>
+                </Field>
+              )}
+
+              <Field id="f-date" label="Tanggal" required error={errors.date}>
+                <Input
+                  id="f-date"
+                  type="date"
+                  max={DEMO_TODAY}
+                  value={date}
+                  onChange={(e) => {
+                    setDate(e.target.value)
+                    clearError("date")
+                  }}
+                  aria-invalid={errors.date ? true : undefined}
+                  aria-describedby={errors.date ? "e-f-date" : undefined}
+                />
+              </Field>
+
+              <ChoiceGroup
+                name="metode"
+                legend="Metode pembayaran"
+                options={METHODS.map((m) => ({ value: m.id, label: m.name }))}
+                value={method}
+                onChange={(v) => {
+                  setMethod(v)
+                  setMethodTouched(true)
+                }}
+              />
+
+              {type !== "transfer" && (
+                <Field
+                  id="f-party"
+                  label={type === "income" ? "Nama donatur" : "Nama penerima"}
+                  hint={type === "income" ? "Opsional. Tidak ditampilkan di halaman publik." : "Opsional."}
+                >
+                  <Input
+                    id="f-party"
+                    autoComplete="off"
+                    value={counterparty}
+                    onChange={(e) => setCounterparty(e.target.value)}
+                    placeholder={type === "income" ? "Hamba Allah" : "Toko / nama penerima"}
+                    aria-describedby="h-f-party"
+                  />
+                </Field>
+              )}
+
+              {type !== "expense" && (
+                <Field id="f-desc" label="Keterangan" hint="Opsional.">
+                  <Textarea
+                    id="f-desc"
+                    rows={2}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder={type === "income" ? "Infak Jumat pekan ke-4" : "Setor kas ke bank"}
+                    aria-describedby="h-f-desc"
+                  />
+                </Field>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Bukti */}
         <fieldset>
-          <legend className="mb-1 text-sm font-medium">Bukti transaksi</legend>
-          <p className="mb-3 text-xs text-muted-foreground text-pretty">
-            {type === "expense" ? "Dianjurkan. Foto kuitansi atau nota." : "Opsional. Foto, screenshot transfer, atau PDF."}
-          </p>
+          <legend className="mb-1 text-sm font-medium">
+            Bukti transaksi <span className="font-normal text-muted-foreground">{type === "expense" ? "(dianjurkan)" : "(opsional)"}</span>
+          </legend>
           <div className="mb-3 empty:hidden">
             <ProofList proofs={proofs} onRemove={removeProof} />
           </div>
-          <ProofPicker defaultKind={type === "income" ? "transfer" : "kuitansi"} onAdd={(added) => setProofs((prev) => [...prev, ...added])} />
+          <ProofPicker hideKind compact defaultKind={type === "income" ? "transfer" : "kuitansi"} onAdd={(added) => setProofs((prev) => [...prev, ...added])} />
         </fieldset>
 
         <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card pb-safe lg:pl-64">

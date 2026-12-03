@@ -15,6 +15,7 @@ export function ChoiceGroup<T extends string>({
   required,
   variant = "chip",
   hideLegend,
+  extra,
 }: {
   name: string
   legend: string
@@ -26,6 +27,8 @@ export function ChoiceGroup<T extends string>({
   required?: boolean
   variant?: "chip" | "segment"
   hideLegend?: boolean
+  /** Elemen tambahan di akhir baris pilihan, mis. tombol "Lainnya". */
+  extra?: React.ReactNode
 }) {
   return (
     <fieldset aria-describedby={error ? errorId : undefined} aria-invalid={error ? true : undefined}>
@@ -62,6 +65,7 @@ export function ChoiceGroup<T extends string>({
             {option.hint && <span className="sr-only">, {option.hint}</span>}
           </label>
         ))}
+        {extra}
       </div>
       {error && (
         <p id={errorId} className="mt-2 text-sm text-destructive">
