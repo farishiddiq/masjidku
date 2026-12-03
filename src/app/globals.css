@@ -456,11 +456,11 @@
 ::view-transition-new(.vt-reveal) {
   animation: 200ms ease-out both vt-fade-in, 300ms var(--ease-out-soft) both vt-rise;
 }
-::view-transition-old(.vt-fade) {
-  animation: 100ms ease-in both vt-fade-out;
-}
+/* Pindah tab = tukar halaman seketika. Crossfade dua halaman penuh membuat teks saling menimpa dan layar
+ * sempat nyaris kosong di tengah (terasa berkedip), apalagi bila halaman tujuan masih punya reveal sendiri. */
+::view-transition-old(.vt-fade),
 ::view-transition-new(.vt-fade) {
-  animation: 180ms ease-out both vt-fade-in;
+  animation: none;
 }
 /* Ganti tema: crossfade seluruh layar alih-alih warna meloncat. */
 ::view-transition-old(root),
@@ -475,6 +475,8 @@
 ::view-transition-group(app-nav),
 ::view-transition-group(app-sidebar) {
   animation: none;
+  /* selalu di atas konten yang bergeser */
+  z-index: 10;
 }
 ::view-transition-old(app-nav),
 ::view-transition-old(app-sidebar) {
