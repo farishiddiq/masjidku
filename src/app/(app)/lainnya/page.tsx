@@ -17,6 +17,8 @@ import { resetDemo, setRole, useDemo } from "@/lib/store"
 import { type ThemePref, useTheme } from "@/lib/theme"
 import type { Role } from "@/lib/types"
 
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ""
+
 export default function LainnyaPage() {
   const { role, transactions } = useDemo()
   const { pref, setPref } = useTheme()
@@ -46,9 +48,23 @@ export default function LainnyaPage() {
       <PageHeader title="Lainnya" />
       <div className="flex flex-col gap-6 px-4 pt-2">
         <section aria-labelledby="profil" className="rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
-          <h2 id="profil" className="text-sm text-muted-foreground">{MOSQUE.name}</h2>
-          <p className="mt-0.5 font-semibold">{USERS[role]}</p>
-          <p className="text-xs text-muted-foreground">{ROLE_INFO[role].tagline}</p>
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0 pb-1">
+              <h2 id="profil" className="text-sm text-muted-foreground">{MOSQUE.name}</h2>
+              <p className="mt-0.5 font-semibold">{USERS[role]}</p>
+              <p className="text-xs text-muted-foreground text-pretty">{ROLE_INFO[role].tagline}</p>
+            </div>
+            {/* Maskot dekoratif; peran sudah dijelaskan teks di sebelahnya. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`${BASE_PATH}/mascot/kubi-pengurus.png`}
+              alt=""
+              width={290}
+              height={560}
+              decoding="async"
+              className="-mt-6 h-32 w-auto shrink-0 select-none drop-shadow-sm"
+            />
+          </div>
           <div className="mt-4">
             <ChoiceGroup<Role>
               name="peran"
