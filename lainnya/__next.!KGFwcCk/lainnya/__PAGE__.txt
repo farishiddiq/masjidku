@@ -1,38 +1,53 @@
 1:"$Sreact.fragment"
-2:"/masjidku/_next/static/chunks/2k18m1zs7fm8p.js"
-3:"/masjidku/_next/static/chunks/2qag71mprc5md.js"
+2:"/masjidku/_next/static/chunks/2v6c95wmx2h4v.js"
+3:"/masjidku/_next/static/chunks/1tve1na-w6i07.js"
 4:I[39756,["$2","$3"],"default"]
 5:I[37457,["$2","$3"],"default"]
-6:I[13354,["$2","$3"],"Toaster"]
-a:"/masjidku/_next/static/chunks/0wsg1va5ub1zn.js"
-b:"/masjidku/_next/static/chunks/1prdpj5vvdotu.js"
-c:I[47214,["$2","$3","$a","$b"],"AppShell"]
-11:I[47257,["$2","$3"],"ClientPageRoot"]
-12:"/masjidku/_next/static/chunks/1-_7vht-5pzrz.js"
-13:"/masjidku/_next/static/chunks/0z_m8n_t6_-c8.js"
-14:I[9411,["$2","$3","$a","$b","$12","$13"],"default"]
-17:I[97367,["$2","$3"],"OutletBoundary"]
-18:"$Sreact.suspense"
-1b:"ViewportBoundary"
-1c:I[97367,["$2","$3"],"$1b"]
-1d:"MetadataBoundary"
-1e:I[97367,["$2","$3"],"$1d"]
-1f:I[27201,["$2","$3"],"IconMark"]
-:HL["/masjidku/_next/static/chunks/3bzcha_o2l08b.css","style"]
-8:X
-10:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[["$","$L11",null,{"Component":"$14","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@15","$@16"]}}],[["$","script","script-0",{"src":"/masjidku/_next/static/chunks/1-_7vht-5pzrz.js","async":true}],["$","script","script-1",{"src":"/masjidku/_next/static/chunks/0z_m8n_t6_-c8.js","async":true}]],["$","$L17",null,{"children":["$","$18",null,{"name":"Next.MetadataOutlet","children":"$@19"}]}]]}],"p":"$@1a","v":null,"s":"$8"}}]]
-e:[["children",{"s":"lainnya","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","template":["$","$L5",null,{}]}]]}],"p":"$@f","v":null,"s":"$8"},"c":"$Q10"}]]
-9:[["children",{"s":"(app)","h":96,"d":{"r":["$","$1","c",{"children":[[["$","script","script-0",{"src":"/masjidku/_next/static/chunks/0wsg1va5ub1zn.js","async":true}],["$","script","script-1",{"src":"/masjidku/_next/static/chunks/1prdpj5vvdotu.js","async":true}]],["$","$Lc",null,{"children":["$","$L4",null,{"parallelRouterKey":"children","template":["$","$L5",null,{}],"notFound":[[["$","title",null,{"children":"404: This page could not be found."}],["$","div",null,{"style":"$0:t:t:d:r:props:children:1:props:children:props:children:0:props:notFound:0:1:props:style","children":["$","div",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}"}}],["$","h1",null,{"className":"next-error-h1","style":"$0:t:t:d:r:props:children:1:props:children:props:children:0:props:notFound:0:1:props:children:props:children:1:props:style","children":404}],["$","div",null,{"style":"$0:t:t:d:r:props:children:1:props:children:props:children:0:props:notFound:0:1:props:children:props:children:2:props:style","children":["$","h2",null,{"style":"$0:t:t:d:r:props:children:1:props:children:props:children:0:props:notFound:0:1:props:children:props:children:2:props:children:props:style","children":"This page could not be found."}]}]]}]}]],[]]}]}]]}],"p":"$@d","v":null,"s":"$8"},"c":"$Qe"}]]
-0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/masjidku/_next/static/chunks/3bzcha_o2l08b.css","precedence":"next"}],["$","script","script-0",{"src":"/masjidku/_next/static/chunks/2k18m1zs7fm8p.js","async":true}],["$","script","script-1",{"src":"/masjidku/_next/static/chunks/2qag71mprc5md.js","async":true}]],["$","html",null,{"lang":"id","className":"t0mrfW_variable antialiased","children":["$","body",null,{"className":"min-h-dvh bg-background","children":[["$","$L4",null,{"parallelRouterKey":"children","template":["$","$L5",null,{}],"notFound":[[["$","title",null,{"children":"404: This page could not be found."}],["$","div",null,{"style":{"fontFamily":"system-ui,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif,\"Apple Color Emoji\",\"Segoe UI Emoji\"","height":"100vh","textAlign":"center","display":"flex","flexDirection":"column","alignItems":"center","justifyContent":"center"},"children":["$","div",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}"}}],["$","h1",null,{"className":"next-error-h1","style":{"display":"inline-block","margin":"0 20px 0 0","padding":"0 23px 0 0","fontSize":24,"fontWeight":500,"verticalAlign":"top","lineHeight":"49px"},"children":404}],["$","div",null,{"style":{"display":"inline-block"},"children":["$","h2",null,{"style":{"fontSize":14,"fontWeight":400,"lineHeight":"49px","margin":0},"children":"This page could not be found."}]}]]}]}]],[]]}],["$","$L6",null,{"position":"top-center"}]]}]}]]}],"p":"$@7","v":null,"s":"$8"},"c":"$Q9"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1c",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#f9fbfa"}]]}],["$","$L1e",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$18",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Lainnya · MasjidKu"}],["$","meta","1",{"name":"description","content":"Pencatatan keuangan masjid yang tertib, transparan, dan mudah dipahami jamaah."}],["$","link","2",{"rel":"manifest","href":"/masjidku/manifest.webmanifest"}],["$","meta","3",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","4",{"name":"apple-mobile-web-app-title","content":"MasjidKu"}],["$","meta","5",{"name":"apple-mobile-web-app-status-bar-style","content":"default"}],["$","link","6",{"rel":"icon","href":"/masjidku/favicon.ico?favicon.117ezoe8m31dk.ico","sizes":"48x48","type":"image/x-icon"}],["$","$L1f","7",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@20","v":null,"s":"$8"}},"a":"$@21","u":"$@22","b":"jU767HVwWnTbvAyy7Yhlf"}
-15:{}
-16:"$10:0:1:d:r:props:children:0:props:serverProvidedParams:params"
-19:null
-8:300
-22:true
-8:C
-21:0
-f:"$undefined"
-d:"$undefined"
-7:"$undefined"
-20:"$undefined"
+6:"/masjidku/_next/static/chunks/3zt_16xndew4w.js"
+7:I[22016,["$2","$3","$6"],""]
+8:I[13354,["$2","$3"],"Toaster"]
+c:"/masjidku/_next/static/chunks/0x51sftd1k0h-.js"
+d:"/masjidku/_next/static/chunks/2hi3lzsye3130.js"
+e:I[47214,["$2","$3","$c","$d"],"AppShell"]
+21:"ViewportBoundary"
+22:I[97367,["$2","$3"],"$21"]
+23:"MetadataBoundary"
+24:I[97367,["$2","$3"],"$23"]
+25:"$Sreact.suspense"
+26:I[27201,["$2","$3"],"IconMark"]
+:HL["/masjidku/_next/static/chunks/37bua183u_om0.css","style"]
+a:X
+1e:[["children",{"s":"__PAGE__","h":160,"d":{"r":"$L1f","p":"$@20","v":null,"s":"$a"}}]]
+1b:[["children",{"s":"lainnya","h":96,"d":{"r":"$L1c","p":"$@1d","v":null,"s":"$a"},"c":"$Q1e"}]]
+b:[["children",{"s":"(app)","h":96,"d":{"r":["$","$1","c",{"children":[[["$","script","script-0",{"src":"/masjidku/_next/static/chunks/0x51sftd1k0h-.js","async":true}],["$","script","script-1",{"src":"/masjidku/_next/static/chunks/2hi3lzsye3130.js","async":true}]],["$","$Le",null,{"children":["$","$L4",null,{"parallelRouterKey":"children","template":["$","$L5",null,{}],"notFound":[["$","main",null,{"className":"mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 px-6 text-center","children":[["$","svg",null,{"viewBox":"-14 -14 152 142","className":"size-36 text-foreground","aria-hidden":true,"focusable":"false","children":[["$","defs",null,{"children":["$","mask",null,{"id":"kubi-crescent-_S_2_","children":[["$","rect",null,{"x":"-14","y":"-14","width":"152","height":"142","fill":"white"}],["$","circle",null,{"cx":"65","cy":"10","r":"6.5","fill":"black"}]]}]}],["$","ellipse",null,{"cx":"60","cy":"117","rx":28,"ry":"3.5","fill":"currentColor","opacity":"0.1"}],["$","g",null,{"transform":"translate(0 0) rotate(3 60 110)","children":[false,false,[["$","path",null,{"d":"M23 82 Q14 90 15 100","fill":"none","stroke":"var(--primary)","strokeWidth":7,"strokeLinecap":"round"}],["$","path",null,{"d":"M97 82 Q108 80 108 70","fill":"none","stroke":"var(--primary)","strokeWidth":7,"strokeLinecap":"round"}],["$","circle",null,{"cx":"108","cy":"58","r":"10","fill":"var(--card)","fillOpacity":"0.6","stroke":"var(--accent-foreground)","strokeWidth":"4"}],["$","path",null,{"d":"M115 66 l9 9","stroke":"var(--accent-foreground)","strokeWidth":"5","strokeLinecap":"round"}]],false,"$Lf","$L10","$L11","$L12","$L13","$L14","$L15","$L16"]}],false,false]}],"$L17","$L18","$L19"]}],[]]}]}]]}],"p":"$@1a","v":null,"s":"$a"},"c":"$Q1b"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/masjidku/_next/static/chunks/37bua183u_om0.css","precedence":"next"}],["$","script","script-0",{"src":"/masjidku/_next/static/chunks/2v6c95wmx2h4v.js","async":true}],["$","script","script-1",{"src":"/masjidku/_next/static/chunks/1tve1na-w6i07.js","async":true}]],["$","html",null,{"lang":"id","className":"_9WBl3a_variable antialiased","children":["$","body",null,{"className":"min-h-dvh bg-background","children":[["$","$L4",null,{"parallelRouterKey":"children","template":["$","$L5",null,{}],"notFound":[["$","main",null,{"className":"mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 px-6 text-center","children":[["$","svg",null,{"viewBox":"-14 -14 152 142","className":"size-36 text-foreground","aria-hidden":true,"focusable":"false","children":[["$","defs",null,{"children":["$","mask",null,{"id":"kubi-crescent-_S_1_","children":[["$","rect",null,{"x":"-14","y":"-14","width":"152","height":"142","fill":"white"}],["$","circle",null,{"cx":"65","cy":"10","r":"6.5","fill":"black"}]]}]}],["$","ellipse",null,{"cx":"60","cy":"117","rx":28,"ry":"3.5","fill":"currentColor","opacity":"0.1"}],["$","g",null,{"transform":"translate(0 0) rotate(3 60 110)","children":[false,false,[["$","path",null,{"d":"M23 82 Q14 90 15 100","fill":"none","stroke":"var(--primary)","strokeWidth":7,"strokeLinecap":"round"}],["$","path",null,{"d":"M97 82 Q108 80 108 70","fill":"none","stroke":"var(--primary)","strokeWidth":7,"strokeLinecap":"round"}],["$","circle",null,{"cx":"108","cy":"58","r":"10","fill":"var(--card)","fillOpacity":"0.6","stroke":"var(--accent-foreground)","strokeWidth":"4"}],["$","path",null,{"d":"M115 66 l9 9","stroke":"var(--accent-foreground)","strokeWidth":"5","strokeLinecap":"round"}]],false,["$","rect",null,{"x":"38","y":"104","width":"14","height":"10","rx":"5","fill":"var(--accent-foreground)"}],["$","rect",null,{"x":"68","y":"104","width":"14","height":"10","rx":"5","fill":"var(--accent-foreground)"}],["$","path",null,{"d":"M22 98 C22 66 40 48 60 30 C80 48 98 66 98 98 Z","fill":"var(--primary)"}],["$","path",null,{"d":"M33 92 C33 72 43 59 55 47","fill":"none","stroke":"white","strokeOpacity":"0.32","strokeWidth":"5","strokeLinecap":"round"}],["$","rect",null,{"x":"18","y":"94","width":"84","height":"14","rx":"7","fill":"var(--accent-foreground)"}],["$","path",null,{"d":"M51 108 V99 a9 9 0 0 1 18 0 V108 Z","fill":"var(--background)","fillOpacity":"0.92"}],["$","path",null,{"d":"M60 30 V20","stroke":"var(--chart-2)","strokeWidth":"3","strokeLinecap":"round"}],["$","circle",null,{"cx":"60","cy":"12","r":"8.5","fill":"var(--chart-2)","mask":"url(#kubi-crescent-_S_1_)"}]]}],false,false]}],["$","h1",null,{"className":"text-xl font-semibold text-balance","children":"Halaman tidak ditemukan"}],["$","p",null,{"className":"text-sm text-muted-foreground text-pretty","children":"Alamatnya mungkin salah atau halamannya sudah dipindahkan."}],["$","$L7",null,{"href":"/","className":"mt-2 inline-flex h-11 items-center rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground","children":"Kembali ke Beranda"}]]}],[]]}],["$","$L8",null,{"position":"top-center"}]]}]}]]}],"p":"$@9","v":null,"s":"$a"},"c":"$Qb"},"h":{"r":["$","$1","h",{"children":[null,["$","$L22",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1, viewport-fit=cover"}],["$","meta","2",{"name":"theme-color","content":"#f9fbfa"}]]}],["$","$L24",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$25",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Lainnya · MasjidKu"}],["$","meta","1",{"name":"description","content":"Pencatatan keuangan masjid yang tertib, transparan, dan mudah dipahami jamaah."}],["$","link","2",{"rel":"manifest","href":"/masjidku/manifest.webmanifest"}],["$","meta","3",{"name":"mobile-web-app-capable","content":"yes"}],["$","meta","4",{"name":"apple-mobile-web-app-title","content":"MasjidKu"}],["$","meta","5",{"name":"apple-mobile-web-app-status-bar-style","content":"default"}],["$","link","6",{"rel":"icon","href":"/masjidku/favicon.ico?favicon.117ezoe8m31dk.ico","sizes":"48x48","type":"image/x-icon"}],["$","$L26","7",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@27","v":null,"s":"$a"}},"a":"$@28","u":"$@29","b":"PnN5oipmwmd_Kyn7LwXi5"}
+2a:I[47257,["$2","$3"],"ClientPageRoot"]
+2b:"/masjidku/_next/static/chunks/155kz35w8flt1.js"
+2c:"/masjidku/_next/static/chunks/0z_m8n_t6_-c8.js"
+2d:I[9411,["$2","$3","$c","$d","$2b","$2c"],"default"]
+30:I[97367,["$2","$3"],"OutletBoundary"]
+f:["$","rect",null,{"x":"38","y":"104","width":"14","height":"10","rx":"5","fill":"var(--accent-foreground)"}]
+10:["$","rect",null,{"x":"68","y":"104","width":"14","height":"10","rx":"5","fill":"var(--accent-foreground)"}]
+11:["$","path",null,{"d":"M22 98 C22 66 40 48 60 30 C80 48 98 66 98 98 Z","fill":"var(--primary)"}]
+12:["$","path",null,{"d":"M33 92 C33 72 43 59 55 47","fill":"none","stroke":"white","strokeOpacity":"0.32","strokeWidth":"5","strokeLinecap":"round"}]
+13:["$","rect",null,{"x":"18","y":"94","width":"84","height":"14","rx":"7","fill":"var(--accent-foreground)"}]
+14:["$","path",null,{"d":"M51 108 V99 a9 9 0 0 1 18 0 V108 Z","fill":"var(--background)","fillOpacity":"0.92"}]
+15:["$","path",null,{"d":"M60 30 V20","stroke":"var(--chart-2)","strokeWidth":"3","strokeLinecap":"round"}]
+16:["$","circle",null,{"cx":"60","cy":"12","r":"8.5","fill":"var(--chart-2)","mask":"url(#kubi-crescent-_S_2_)"}]
+17:["$","h1",null,{"className":"text-xl font-semibold text-balance","children":"Halaman tidak ditemukan"}]
+18:["$","p",null,{"className":"text-sm text-muted-foreground text-pretty","children":"Alamatnya mungkin salah atau halamannya sudah dipindahkan."}]
+19:["$","$L7",null,{"href":"/","className":"mt-2 inline-flex h-11 items-center rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground","children":"Kembali ke Beranda"}]
+1c:["$","$1","c",{"children":[null,["$","$L4",null,{"parallelRouterKey":"children","template":["$","$L5",null,{}]}]]}]
+1f:["$","$1","c",{"children":[["$","$L2a",null,{"Component":"$2d","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@2e","$@2f"]}}],[["$","script","script-0",{"src":"/masjidku/_next/static/chunks/155kz35w8flt1.js","async":true}],["$","script","script-1",{"src":"/masjidku/_next/static/chunks/0z_m8n_t6_-c8.js","async":true}]],["$","$L30",null,{"children":["$","$25",null,{"name":"Next.MetadataOutlet","children":"$@31"}]}]]}]
+a:300
+2e:{}
+2f:"$1f:props:children:0:props:serverProvidedParams:params"
+31:null
+29:true
+a:C
+28:0
+1d:"$undefined"
 1a:"$undefined"
+9:"$undefined"
+27:"$undefined"
+20:"$undefined"
