@@ -3,10 +3,11 @@
 import { txHref } from "@/lib/routes"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useRef, useState } from "react"
-import { CaretDown, Clock, Info } from "@phosphor-icons/react/ssr"
+import { ArrowDownLeft, ArrowsLeftRight, ArrowUpRight, CaretDown, Clock, Info } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { ChoiceGroup } from "@/components/app/choice-group"
-import { NativeSelect } from "@/components/app/native-select"
+import { DateField } from "@/components/app/date-field"
+import { SelectField } from "@/components/app/select-field"
 import { ProofList, ProofPicker } from "@/components/app/proofs"
 import { PageHeader } from "@/components/app/page-header"
 import { RollingNumber } from "@/components/app/rolling-number"
@@ -31,6 +32,45 @@ import { cn } from "@/lib/utils"
 const TYPE_FROM_PARAM: Record<string, TxType> = { pemasukan: "income", pengeluaran: "expense", transfer: "transfer" }
 const TYPE_LABEL: Record<TxType, string> = { income: "pemasukan", expense: "pengeluaran", transfer: "transfer" }
 const QUICK_AMOUNTS = [50_000, 100_000, 500_000, 1_000_000]
+
+/*
+ * Jenis transaksi harus terbaca tanpa ragu, dan TIDAK hanya dari warna (buta warna merah-hijau umum):
+ * warna + ikon panah + kata MASUK/KELUAR + tanda +/− + judul halaman + tombol simpan, semuanya ikut berubah.
+ * Kelas ditulis utuh (bukan dirangkai) supaya terdeteksi Tailwind.
+ */
+const TYPE_UI = {
+  income: {
+    icon: ArrowDownLeft,
+    title: "Pemasukan",
+    short: "Masuk",
+    word: "Uang masuk",
+    sign: "+",
+    solid: "bg-income text-income-foreground hover:bg-income/90",
+    surface: "border-income bg-income-surface",
+    ink: "text-income",
+  },
+  expense: {
+    icon: ArrowUpRight,
+    title: "Pengeluaran",
+    short: "Keluar",
+    word: "Uang keluar",
+    sign: "−",
+    solid: "bg-expense text-expense-foreground hover:bg-expense/90",
+    surface: "border-expense bg-expense-surface",
+    ink: "text-expense",
+  },
+  transfer: {
+    icon: ArrowsLeftRight,
+    title: "Transfer",
+    short: "Transfer",
+    word: "Pindah kas",
+    sign: "",
+    solid: "bg-foreground text-background hover:bg-foreground/90",
+    surface: "border-foreground/30 bg-muted",
+    ink: "text-foreground",
+  },
+} as const satisfies Record<TxType, unknown>
+const TYPE_ORDER: TxType[] = ["income", "expense", "transfer"]
 
 const FIELD_TARGET: Partial<Record<keyof NewTransaction, string>> = {
   amount: "#f-amount",
@@ -187,38 +227,31 @@ export function RecordForm() {
 
   const available = accountBalance(transactions, accountId)
   const submitLabel = type === "transfer" ? "Simpan transfer" : approval ? "Ajukan pengeluaran" : `Simpan ${TYPE_LABEL[type]}`
+  const ui = TYPE_UI[type]
 
   return (
     <>
-      <PageHeader title="Catat transaksi" backHref="/" />
+      <PageHeader title={`Catat ${ui.title.toLowerCase()}`} backHref="/" />
 
-      <form ref={formRef} data-fullscreen-form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6 px-4 pt-2 pb-[calc(7rem+env(safe-area-inset-bottom))]">
-        <ChoiceGroup
-          name="jenis"
-          legend="Jenis transaksi"
-          hideLegend
-          variant="segment"
-          value={type}
-          onChange={changeType}
-          options={[
-            { value: "income", label: "Pemasukan" },
-            { value: "expense", label: "Pengeluaran" },
-            { value: "transfer", label: "Transfer" },
-          ]}
-        />
-
+      <form ref={formRef} data-fullscreen-form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6 px-4 pt-2 pb-[calc(10.5rem+env(safe-area-inset-bottom))]">
         <p className="sr-only" role="status" aria-live="assertive">{summary}</p>
         {summary && (
           <p className="rounded-xl bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">{summary}</p>
         )}
 
         {/* Nominal */}
-        <div className="rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
-          <Label htmlFor="f-amount" className="text-sm text-muted-foreground">
-            Nominal<span className="sr-only"> (wajib)</span>
-          </Label>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-semibold text-muted-foreground" aria-hidden>Rp</span>
+        <div className={cn("rounded-2xl border-2 p-4 transition-colors duration-300", ui.surface)}>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="f-amount" className="text-sm text-muted-foreground">
+              Nominal {ui.word.toLowerCase()}<span className="sr-only"> (wajib)</span>
+            </Label>
+            <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold tracking-wide uppercase", ui.solid)} aria-hidden>
+              <ui.icon className="size-3.5" weight="bold" />
+              {ui.word}
+            </span>
+          </div>
+          <div className={cn("mt-1 flex items-baseline gap-1", ui.ink)}>
+            <span className="text-2xl font-semibold" aria-hidden>{ui.sign}Rp</span>
             <input
               id="f-amount"
               inputMode="numeric"
@@ -232,7 +265,7 @@ export function RecordForm() {
               }}
               aria-invalid={errors.amount ? true : undefined}
               aria-describedby={errors.amount ? "e-amount" : "h-amount"}
-              className="w-full min-w-0 bg-transparent text-3xl font-semibold tabular-nums outline-none placeholder:text-muted-foreground/50"
+              className="w-full min-w-0 bg-transparent text-3xl font-semibold tabular-nums outline-none placeholder:text-current/40"
             />
           </div>
           {errors.amount ? (
@@ -251,7 +284,7 @@ export function RecordForm() {
                   setDigits(String(amount + v))
                   clearError("amount")
                 }}
-                className="press min-h-11 rounded-full bg-muted px-3 text-sm font-medium tabular-nums hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
+                className="press min-h-11 rounded-full bg-card px-3 text-sm font-medium tabular-nums ring-1 ring-foreground/10 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
                 aria-label={`Tambah ${rupiah(v)}`}
               >
                 +{v >= 1_000_000 ? `${v / 1_000_000} jt` : `${v / 1_000} rb`}
@@ -299,7 +332,7 @@ export function RecordForm() {
           required
           error={errors.accountId}
         >
-          <NativeSelect
+          <SelectField
             id="f-account"
             value={accountId}
             onChange={(e) => pickAccount(e.target.value)}
@@ -309,12 +342,12 @@ export function RecordForm() {
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>{a.name} · {rupiah(accountBalance(transactions, a.id))}</option>
             ))}
-          </NativeSelect>
+          </SelectField>
         </Field>
 
         {type === "transfer" && (
           <Field id="f-to" label="Ke" required error={errors.toAccountId}>
-            <NativeSelect
+            <SelectField
               id="f-to"
               value={toAccountId}
               onChange={(e) => {
@@ -327,7 +360,7 @@ export function RecordForm() {
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>{a.name}</option>
               ))}
-            </NativeSelect>
+            </SelectField>
           </Field>
         )}
 
@@ -354,6 +387,17 @@ export function RecordForm() {
             />
           </Field>
         )}
+
+        {/* Bukti */}
+        <fieldset>
+          <legend className="mb-1 text-sm font-medium">
+            Bukti transaksi <span className="font-normal text-muted-foreground">{type === "expense" ? "(dianjurkan)" : "(opsional)"}</span>
+          </legend>
+          <div className="mb-3 empty:hidden">
+            <ProofList proofs={proofs} onRemove={removeProof} />
+          </div>
+          <ProofPicker hideKind compact defaultKind={type === "income" ? "transfer" : "kuitansi"} onAdd={(added) => setProofs((prev) => [...prev, ...added])} />
+        </fieldset>
 
         {/* Rincian lain: sudah terisi otomatis, buka hanya jika perlu diubah */}
         <div className="rounded-2xl bg-card ring-1 ring-foreground/5">
@@ -384,7 +428,7 @@ export function RecordForm() {
             <div className="flex flex-col gap-4 border-t px-4 py-4">
               {type !== "transfer" && (
                 <Field id="f-fund" label="Jenis dana" required error={errors.fundId}>
-                  <NativeSelect
+                  <SelectField
                     id="f-fund"
                     value={fundId}
                     onChange={(e) => {
@@ -399,18 +443,17 @@ export function RecordForm() {
                     {funds.map((f) => (
                       <option key={f.id} value={f.id}>{f.name}{f.restricted ? " (terbatas)" : ""}</option>
                     ))}
-                  </NativeSelect>
+                  </SelectField>
                 </Field>
               )}
 
               <Field id="f-date" label="Tanggal" required error={errors.date}>
-                <Input
+                <DateField
                   id="f-date"
-                  type="date"
                   max={DEMO_TODAY}
                   value={date}
-                  onChange={(e) => {
-                    setDate(e.target.value)
+                  onChange={(v) => {
+                    setDate(v)
                     clearError("date")
                   }}
                   aria-invalid={errors.date ? true : undefined}
@@ -463,24 +506,38 @@ export function RecordForm() {
           </div>
         </div>
 
-        {/* Bukti */}
-        <fieldset>
-          <legend className="mb-1 text-sm font-medium">
-            Bukti transaksi <span className="font-normal text-muted-foreground">{type === "expense" ? "(dianjurkan)" : "(opsional)"}</span>
-          </legend>
-          <div className="mb-3 empty:hidden">
-            <ProofList proofs={proofs} onRemove={removeProof} />
-          </div>
-          <ProofPicker hideKind compact defaultKind={type === "income" ? "transfer" : "kuitansi"} onAdd={(added) => setProofs((prev) => [...prev, ...added])} />
-        </fieldset>
-
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card pb-safe lg:pl-64">
+        {/* Zona jempol: jenis transaksi + total + Simpan semuanya di bilah bawah. */}
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card pb-safe shadow-[0_-4px_16px_-8px_rgb(0_0_0/0.15)] lg:pl-64">
+          <fieldset className="mx-auto max-w-2xl px-4 pt-3">
+            <legend className="sr-only">Jenis transaksi</legend>
+            <div className="grid grid-cols-3 gap-2">
+              {TYPE_ORDER.map((t) => {
+                const it = TYPE_UI[t]
+                const on = type === t
+                return (
+                  <label
+                    key={t}
+                    className={cn(
+                      "press relative flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 px-1 text-sm font-semibold select-none has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-card",
+                      on ? cn(it.solid, "border-transparent shadow-sm") : "border-border bg-card text-foreground hover:bg-muted",
+                    )}
+                  >
+                    <input type="radio" name="jenis" value={t} checked={on} onChange={() => changeType(t)} className="sr-only" />
+                    <it.icon className={cn("size-5 shrink-0", !on && it.ink)} weight="bold" aria-hidden />
+                    <span className="truncate">{it.short}</span>
+                    <span className="sr-only"> ({it.title.toLowerCase()})</span>
+                  </label>
+                )
+              })}
+            </div>
+          </fieldset>
           <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className="text-xs text-muted-foreground">Total</p>
-              <p className="truncate font-semibold"><RollingNumber value={rupiah(amount)} /></p>
+              <p className="text-xs text-muted-foreground">Total {ui.word.toLowerCase()}</p>
+              <p className={cn("truncate font-semibold", ui.ink)}><RollingNumber value={`${ui.sign}${rupiah(amount)}`} /></p>
             </div>
-            <Button type="submit" size="lg" className="flex-1">
+            <Button type="submit" size="lg" className={cn("flex-1", ui.solid)}>
+              <ui.icon weight="bold" aria-hidden />
               {submitLabel}
             </Button>
           </div>
@@ -497,8 +554,17 @@ export function RecordForm() {
                 : "Pastikan data sudah benar. Koreksi nanti tetap bisa, dan tercatat di audit trail."}
             </DialogDescription>
           </DialogHeader>
+          {/* Konfirmasi terakhir: jenis dan nominal dibuat paling mencolok, supaya salah jenis tertangkap di sini. */}
+          <div className={cn("flex items-center gap-3 rounded-xl p-3", ui.solid)}>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-current/15" aria-hidden>
+              <ui.icon className="size-5" weight="bold" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold tracking-wide uppercase">{ui.word}</p>
+              <p className="truncate text-xl font-semibold tabular-nums">{ui.sign}{rupiah(amount)}</p>
+            </div>
+          </div>
           <dl className="flex flex-col gap-2 rounded-xl bg-muted p-3 text-sm">
-            <SummaryRow label="Nominal" value={rupiah(amount)} strong />
             <SummaryRow label="Tanggal" value={longDate(date || DEMO_TODAY)} />
             {type === "transfer" ? (
               <SummaryRow label="Dari → Ke" value={`${accountName(accountId)} → ${accountName(toAccountId)}`} />
@@ -514,7 +580,7 @@ export function RecordForm() {
           </dl>
           <DialogFooter className="grid grid-cols-2 gap-2 sm:flex">
             <DialogClose render={<Button variant="outline" />}>Periksa lagi</DialogClose>
-            <Button onClick={save}>{approval ? "Ajukan" : "Simpan"}</Button>
+            <Button onClick={save} className={ui.solid}>{approval ? "Ajukan" : `Simpan ${TYPE_UI[type].title.toLowerCase()}`}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

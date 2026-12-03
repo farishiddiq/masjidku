@@ -30,6 +30,12 @@
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-warning: var(--warning);
+  --color-income: var(--income);
+  --color-income-foreground: var(--income-foreground);
+  --color-income-surface: var(--income-surface);
+  --color-expense: var(--expense);
+  --color-expense-foreground: var(--expense-foreground);
+  --color-expense-surface: var(--expense-surface);
   --color-warning-surface: var(--warning-surface);
   --color-hero: var(--hero);
   --color-hero-deep: var(--hero-deep);
@@ -80,6 +86,13 @@
   --negative: oklch(0.505 0.213 27.518);
   --warning: oklch(0.555 0.163 48.998);
   --warning-surface: oklch(0.987 0.022 95.277);
+  /* Jenis transaksi di layar Catat: hijau = uang MASUK, merah = uang KELUAR. Semua pasangan teks >= 7:1. */
+  --income: oklch(0.42 0.09 166);
+  --income-foreground: oklch(0.985 0.01 165);
+  --income-surface: oklch(0.955 0.035 166);
+  --expense: oklch(0.45 0.18 27);
+  --expense-foreground: oklch(0.985 0.01 165);
+  --expense-surface: oklch(0.96 0.025 25);
   --chart-1: #047857;
   --chart-2: #d97706;
   --mascot-body: oklch(0.432 0.095 166.913);
@@ -129,6 +142,12 @@
   --negative: oklch(0.74 0.17 25);
   --warning: oklch(0.8 0.15 70);
   --warning-surface: oklch(0.3 0.05 80);
+  --income: oklch(0.8 0.14 165);
+  --income-foreground: oklch(0.17 0.012 165);
+  --income-surface: oklch(0.25 0.045 165);
+  --expense: oklch(0.78 0.15 25);
+  --expense-foreground: oklch(0.17 0.012 165);
+  --expense-surface: oklch(0.25 0.05 25);
   /* Divalidasi validate_palette.js (dark, permukaan #131c18): lolos CVD, pita lightness, kontras */
   --chart-1: #26ab7b;
   --chart-2: #cc8a12;

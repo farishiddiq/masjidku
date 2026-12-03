@@ -5,7 +5,7 @@ import { Mascot } from "@/components/app/mascot"
 import { useState } from "react"
 import { CheckCircle as CircleCheck, Clock, PencilSimple, PencilSimpleLine as PencilLine, Printer, Warning as TriangleAlert, Prohibit as Ban } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
-import { NativeSelect } from "@/components/app/native-select"
+import { SelectField } from "@/components/app/select-field"
 import { PageHeader } from "@/components/app/page-header"
 import { ProofList, ProofPicker } from "@/components/app/proofs"
 import { TxAmount, TxIcon } from "@/components/app/transaction-row"
@@ -277,17 +277,17 @@ export function TransactionDetail({ id }: { id: string }) {
               <>
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="e-kategori">Kategori</Label>
-                  <NativeSelect id="e-kategori" value={edit.categoryId} onChange={(e) => setEdit({ ...edit, categoryId: e.target.value })}>
+                  <SelectField id="e-kategori" value={edit.categoryId} onChange={(e) => setEdit({ ...edit, categoryId: e.target.value })}>
                     {categories
                       .filter((c) => c.type === (tx.type === "income" ? "income" : "expense") && (!c.archived || c.id === tx.categoryId))
                       .map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </NativeSelect>
+                  </SelectField>
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="e-dana">Jenis dana</Label>
-                  <NativeSelect id="e-dana" value={edit.fundId} onChange={(e) => setEdit({ ...edit, fundId: e.target.value })}>
+                  <SelectField id="e-dana" value={edit.fundId} onChange={(e) => setEdit({ ...edit, fundId: e.target.value })}>
                     {funds.filter((f) => !f.archived || f.id === tx.fundId).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                  </NativeSelect>
+                  </SelectField>
                 </div>
               </>
             )}
@@ -303,11 +303,11 @@ export function TransactionDetail({ id }: { id: string }) {
             )}
             <div className="flex flex-col gap-2">
               <Label htmlFor="e-publik">Di halaman jamaah</Label>
-              <NativeSelect id="e-publik" value={edit.visibility} onChange={(e) => setEdit({ ...edit, visibility: e.target.value as Visibility })}>
+              <SelectField id="e-publik" value={edit.visibility} onChange={(e) => setEdit({ ...edit, visibility: e.target.value as Visibility })}>
                 <option value="tampil">{visibilityLabel("tampil")}</option>
                 <option value="samar">{visibilityLabel("samar")}</option>
                 <option value="agregat">{visibilityLabel("agregat")}</option>
-              </NativeSelect>
+              </SelectField>
               <p className="text-xs text-muted-foreground text-pretty">Nama donatur dan penerima tidak pernah ditampilkan ke jamaah.</p>
             </div>
             <div className="flex flex-col gap-2">

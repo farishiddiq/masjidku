@@ -5,7 +5,8 @@ import { Mascot } from "@/components/app/mascot"
 import { useState } from "react"
 import { FileXls, MagnifyingGlass as Search, Printer, SlidersHorizontal, FileCsv, X } from "@phosphor-icons/react/ssr"
 import { ChoiceGroup } from "@/components/app/choice-group"
-import { NativeSelect } from "@/components/app/native-select"
+import { DateField } from "@/components/app/date-field"
+import { SelectField } from "@/components/app/select-field"
 import { PageHeader } from "@/components/app/page-header"
 import { TransactionRow } from "@/components/app/transaction-row"
 import { Button } from "@/components/ui/button"
@@ -216,21 +217,21 @@ export function TransactionsView() {
           <div className="flex flex-col gap-4 overflow-y-auto px-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="f-dana">Jenis dana</Label>
-              <NativeSelect id="f-dana" value={draft.fund} onChange={(e) => setDraft({ ...draft, fund: e.target.value })}>
+              <SelectField id="f-dana" value={draft.fund} onChange={(e) => setDraft({ ...draft, fund: e.target.value })}>
                 <option value="">Semua dana</option>
                 {funds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </NativeSelect>
+              </SelectField>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="f-kas">Kas / rekening</Label>
-              <NativeSelect id="f-kas" value={draft.account} onChange={(e) => setDraft({ ...draft, account: e.target.value })}>
+              <SelectField id="f-kas" value={draft.account} onChange={(e) => setDraft({ ...draft, account: e.target.value })}>
                 <option value="">Semua kas & rekening</option>
                 {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </NativeSelect>
+              </SelectField>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="f-kategori">Kategori</Label>
-              <NativeSelect id="f-kategori" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })}>
+              <SelectField id="f-kategori" value={draft.category} onChange={(e) => setDraft({ ...draft, category: e.target.value })}>
                 <option value="">Semua kategori</option>
                 <optgroup label="Pemasukan">
                   {categories.filter((c) => c.type === "income").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -238,41 +239,41 @@ export function TransactionsView() {
                 <optgroup label="Pengeluaran">
                   {categories.filter((c) => c.type === "expense").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </optgroup>
-              </NativeSelect>
+              </SelectField>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="f-metode">Metode pembayaran</Label>
-              <NativeSelect id="f-metode" value={draft.method} onChange={(e) => setDraft({ ...draft, method: e.target.value })}>
+              <SelectField id="f-metode" value={draft.method} onChange={(e) => setDraft({ ...draft, method: e.target.value })}>
                 <option value="">Semua metode</option>
                 {METHODS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </NativeSelect>
+              </SelectField>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="f-status">Status persetujuan</Label>
-              <NativeSelect id="f-status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })}>
+              <SelectField id="f-status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })}>
                 <option value="">Semua status</option>
                 <option value="disetujui">Disetujui</option>
                 <option value="menunggu">Menunggu persetujuan</option>
                 <option value="ditolak">Ditolak</option>
                 <option value="dibatalkan">Dibatalkan</option>
-              </NativeSelect>
+              </SelectField>
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="f-bukti">Bukti transaksi</Label>
-              <NativeSelect id="f-bukti" value={draft.proof} onChange={(e) => setDraft({ ...draft, proof: e.target.value })}>
+              <SelectField id="f-bukti" value={draft.proof} onChange={(e) => setDraft({ ...draft, proof: e.target.value })}>
                 <option value="">Semua</option>
                 <option value="ada">Sudah ada bukti</option>
                 <option value="tanpa">Belum ada bukti</option>
-              </NativeSelect>
+              </SelectField>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="f-dari">Dari tanggal</Label>
-                <Input id="f-dari" type="date" max={draft.to || undefined} value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} />
+                <DateField id="f-dari" clearable placeholder="Semua" max={draft.to || undefined} value={draft.from} onChange={(v) => setDraft({ ...draft, from: v })} />
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="f-sampai">Sampai tanggal</Label>
-                <Input id="f-sampai" type="date" min={draft.from || undefined} value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} />
+                <DateField id="f-sampai" clearable placeholder="Semua" min={draft.from || undefined} value={draft.to} onChange={(v) => setDraft({ ...draft, to: v })} />
               </div>
             </div>
           </div>

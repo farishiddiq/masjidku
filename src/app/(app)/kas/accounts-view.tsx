@@ -9,7 +9,7 @@ import {
 } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { ChoiceGroup } from "@/components/app/choice-group"
-import { NativeSelect } from "@/components/app/native-select"
+import { SelectField } from "@/components/app/select-field"
 import { PageHeader } from "@/components/app/page-header"
 import { Button } from "@/components/ui/button"
 import {
@@ -523,11 +523,11 @@ export function AccountsView() {
             {!accEdit && (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="a-jenis">Jenis</Label>
-                <NativeSelect id="a-jenis" value={acc.kind} onChange={(e) => setAcc({ ...acc, kind: e.target.value as Account["kind"] })}>
+                <SelectField id="a-jenis" value={acc.kind} onChange={(e) => setAcc({ ...acc, kind: e.target.value as Account["kind"] })}>
                   <option value="tunai">Tunai</option>
                   <option value="bank">Bank</option>
                   <option value="qris">QRIS</option>
-                </NativeSelect>
+                </SelectField>
               </div>
             )}
             <div className="flex flex-col gap-2">
@@ -543,10 +543,10 @@ export function AccountsView() {
                 {Number(acc.opening) > 0 && (
                   <div className="flex flex-col gap-2">
                     <Label htmlFor="a-dana">Saldo awal ini milik jenis dana</Label>
-                    <NativeSelect id="a-dana" value={acc.fundId} onChange={(e) => setAcc({ ...acc, fundId: e.target.value })}>
+                    <SelectField id="a-dana" value={acc.fundId} onChange={(e) => setAcc({ ...acc, fundId: e.target.value })}>
                       <option value="">Pilih jenis dana</option>
                       {activeFunds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                    </NativeSelect>
+                    </SelectField>
                     <p className="text-xs text-muted-foreground text-pretty">Agar total dana tetap sama dengan total kas.</p>
                   </div>
                 )}
@@ -637,9 +637,9 @@ export function AccountsView() {
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="k-dana">Dana bawaan</Label>
-              <NativeSelect id="k-dana" value={cat.defaultFund} onChange={(e) => setCat({ ...cat, defaultFund: e.target.value })}>
+              <SelectField id="k-dana" value={cat.defaultFund} onChange={(e) => setCat({ ...cat, defaultFund: e.target.value })}>
                 {activeFunds.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-              </NativeSelect>
+              </SelectField>
             </div>
             <FormError id="k-error" message={catError} />
           </div>

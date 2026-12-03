@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Camera, DownloadSimple, FileText, Paperclip, X } from "@phosphor-icons/react/ssr"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { NativeSelect } from "@/components/app/native-select"
+import { SelectField } from "@/components/app/select-field"
 import { DEMO_TODAY } from "@/lib/demo-data"
 import { dateTime } from "@/lib/format"
 import { PROOF_KINDS, downloadProof, fileToProof, formatSize, proofKindName } from "@/lib/proofs"
@@ -29,9 +29,9 @@ export function ProofPicker({ onAdd, defaultKind = "kuitansi", compact, hideKind
   return (
     <div className="flex flex-col gap-2">
       {!hideKind && (
-        <NativeSelect aria-label="Jenis bukti" value={kind} onChange={(e) => setKind(e.target.value as ProofKind)}>
+        <SelectField aria-label="Jenis bukti" value={kind} onChange={(e) => setKind(e.target.value as ProofKind)}>
           {PROOF_KINDS.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-        </NativeSelect>
+        </SelectField>
       )}
       <div className="grid grid-cols-2 gap-2">
         <label className={cn(box, busy && "pointer-events-none opacity-60")}>

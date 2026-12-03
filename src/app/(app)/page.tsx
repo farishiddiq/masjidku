@@ -5,8 +5,8 @@ import { Crescent, Mascot } from "@/components/app/mascot"
 import { useState } from "react"
 import { ArrowDownLeft, ArrowsLeftRight as ArrowLeftRight, ArrowUpRight, ChartBar as ChartColumn, CheckCircle, CaretRight as ChevronRight, ClockCounterClockwise as History, Clock, Paperclip, Receipt as ReceiptText, Scales, ShieldCheck, Warning } from "@phosphor-icons/react/ssr"
 import { ChoiceGroup } from "@/components/app/choice-group"
+import { DateField } from "@/components/app/date-field"
 import { CashflowChart, CategoryBars } from "@/components/app/charts"
-import { Input } from "@/components/ui/input"
 import { RollingNumber } from "@/components/app/rolling-number"
 import { TransactionRow } from "@/components/app/transaction-row"
 import { DEMO_TODAY, MOSQUE, USERS } from "@/lib/demo-data"
@@ -176,11 +176,11 @@ export default function DashboardPage() {
           <div className="mt-3 grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="rentang-dari" className="text-xs text-muted-foreground">Dari</label>
-              <Input id="rentang-dari" type="date" max={DEMO_TODAY} value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
+              <DateField id="rentang-dari" max={DEMO_TODAY} value={custom.from} onChange={(v) => setCustom({ ...custom, from: v })} />
             </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="rentang-sampai" className="text-xs text-muted-foreground">Sampai</label>
-              <Input id="rentang-sampai" type="date" max={DEMO_TODAY} value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
+              <DateField id="rentang-sampai" max={DEMO_TODAY} value={custom.to} onChange={(v) => setCustom({ ...custom, to: v })} />
             </div>
           </div>
         )}
