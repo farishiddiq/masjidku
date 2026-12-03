@@ -1,0 +1,12 @@
+{
+  "name": "MasjidKu · Keuangan Masjid",
+  "short_name": "MasjidKu",
+  "description": "Pencatatan keuangan masjid yang tertib dan transparan.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f9fbfa",
+  "theme_color": "#f9fbfa",
+  "lang": "id",
+  "icons": [{ "src": "favicon.ico", "sizes": "any", "type": "image/x-icon" }]
+}
