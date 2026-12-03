@@ -1,0 +1,298 @@
+import type { Account, AuditEntry, Category, DemoState, Fund, Transaction } from "./types"
+
+/**
+ * DATA DEMO — terisolasi untuk prototipe UI.
+ * Semua angka ilustratif, bukan data keuangan riil.
+ */
+
+export const MOSQUE = {
+  name: "Masjid Al-Ikhlas",
+  address: "Jl. Melati No. 12, Bandung",
+}
+
+/** Tanggal "hari ini" dikunci agar data demo konsisten */
+export const DEMO_TODAY = "2026-11-30"
+
+/** Pengeluaran ≥ nilai ini masuk antrean persetujuan Ketua DKM (configurable) */
+export const APPROVAL_THRESHOLD = 500_000
+
+export const USERS = {
+  bendahara: "Ahmad · Bendahara",
+  ketua: "H. Mahmud · Ketua DKM",
+} as const
+
+export const ACCOUNTS: Account[] = [
+  { id: "kas", name: "Kas Masjid", kind: "tunai", detail: "Brankas sekretariat", opening: 4_000_000 },
+  { id: "bsi", name: "Bank BSI", kind: "bank", detail: "•••• 4471", opening: 9_000_000 },
+  { id: "mandiri", name: "Bank Mandiri", kind: "bank", detail: "•••• 0923", opening: 2_500_000 },
+  { id: "qris", name: "QRIS Masjid", kind: "qris", detail: "Kotak infak & papan", opening: 0 },
+]
+
+export const FUNDS: Fund[] = [
+  { id: "operasional", name: "Dana Operasional", description: "Listrik, air, kebersihan, honor petugas", restricted: false, opening: 6_000_000 },
+  {
+    id: "pembangunan", name: "Dana Pembangunan", description: "Renovasi dan pembangunan", restricted: true,
+    allowedCategories: ["pembangunan", "perawatan"], opening: 7_000_000,
+  },
+  { id: "sosial", name: "Dana Sosial", description: "Bantuan masyarakat", restricted: false, opening: 1_500_000 },
+  { id: "pendidikan", name: "Dana Pendidikan", description: "TPA dan kajian", restricted: false, opening: 1_000_000 },
+  { id: "ramadan", name: "Dana Ramadan", description: "Kegiatan Ramadan", restricted: false, opening: 0 },
+  {
+    id: "zakat", name: "Dana Zakat", description: "Disalurkan sesuai ketentuan zakat", restricted: true,
+    allowedCategories: ["sosial"], opening: 0,
+  },
+  {
+    id: "wakaf", name: "Dana Wakaf", description: "Pengelolaan wakaf sesuai ketentuan", restricted: true,
+    allowedCategories: ["pembangunan"], opening: 0,
+  },
+]
+
+export const CATEGORIES: Category[] = [
+  { id: "infak-jumat", name: "Infak Jumat", type: "income", defaultFund: "operasional" },
+  { id: "infak-harian", name: "Infak Harian", type: "income", defaultFund: "operasional" },
+  { id: "sedekah", name: "Sedekah", type: "income", defaultFund: "operasional" },
+  { id: "donasi-pembangunan", name: "Donasi Pembangunan", type: "income", defaultFund: "pembangunan" },
+  { id: "wakaf", name: "Wakaf", type: "income", defaultFund: "wakaf" },
+  { id: "zakat", name: "Zakat", type: "income", defaultFund: "zakat" },
+  { id: "donasi-ramadan", name: "Donasi Ramadan", type: "income", defaultFund: "ramadan" },
+  { id: "sponsor", name: "Sponsor", type: "income", defaultFund: "pendidikan" },
+  { id: "pendapatan-lain", name: "Pendapatan Lainnya", type: "income", defaultFund: "operasional" },
+
+  { id: "listrik", name: "Listrik", type: "expense", defaultFund: "operasional" },
+  { id: "air", name: "Air", type: "expense", defaultFund: "operasional" },
+  { id: "kebersihan", name: "Kebersihan", type: "expense", defaultFund: "operasional" },
+  { id: "imam", name: "Imam", type: "expense", defaultFund: "operasional" },
+  { id: "muazin", name: "Muazin", type: "expense", defaultFund: "operasional" },
+  { id: "khatib", name: "Khatib", type: "expense", defaultFund: "operasional" },
+  { id: "operasional", name: "Operasional", type: "expense", defaultFund: "operasional" },
+  { id: "perawatan", name: "Perawatan", type: "expense", defaultFund: "pembangunan" },
+  { id: "pembangunan", name: "Pembangunan", type: "expense", defaultFund: "pembangunan" },
+  { id: "kegiatan", name: "Kegiatan", type: "expense", defaultFund: "operasional" },
+  { id: "pendidikan", name: "Pendidikan", type: "expense", defaultFund: "pendidikan" },
+  { id: "sosial", name: "Sosial", type: "expense", defaultFund: "sosial" },
+  { id: "konsumsi", name: "Konsumsi", type: "expense", defaultFund: "operasional" },
+  { id: "lainnya", name: "Lainnya", type: "expense", defaultFund: "operasional" },
+]
+
+export const METHODS = [
+  { id: "tunai", name: "Tunai" },
+  { id: "transfer", name: "Transfer bank" },
+  { id: "qris", name: "QRIS" },
+  { id: "ewallet", name: "E-wallet" },
+  { id: "lainnya", name: "Lainnya" },
+] as const
+
+/* ------------------------------------------------------------------ */
+/* Generator data demo Juni–November 2026 (deterministik)              */
+/* ------------------------------------------------------------------ */
+
+function mulberry32(seed: number) {
+  let a = seed
+  return () => {
+    a |= 0
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function iso(y: number, m: number, d: number) {
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`
+}
+
+function weekdaysOf(y: number, m: number, weekday: number) {
+  const days: number[] = []
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  for (let d = 1; d <= last; d++) {
+    if (new Date(Date.UTC(y, m - 1, d)).getUTCDay() === weekday) days.push(d)
+  }
+  return days
+}
+
+type Draft = Omit<Transaction, "id" | "number" | "createdBy" | "createdAt" | "visibility"> &
+  Partial<Pick<Transaction, "visibility">>
+
+export function buildSeed(): DemoState {
+  const rand = mulberry32(1447)
+  const round = (min: number, max: number, step = 50_000) =>
+    Math.round((min + rand() * (max - min)) / step) * step
+
+  const drafts: Draft[] = []
+  const add = (d: Draft) => drafts.push(d)
+  const proof = (name: string) => [name]
+
+  for (const m of [6, 7, 8, 9, 10, 11]) {
+    const y = 2026
+    const fridays = weekdaysOf(y, m, 5)
+    const mondays = weekdaysOf(y, m, 1)
+
+    fridays.forEach((d, i) =>
+      add({
+        date: iso(y, m, d), type: "income", amount: round(1_200_000, 2_000_000),
+        accountId: "kas", fundId: "operasional", categoryId: "infak-jumat",
+        description: `Infak Jumat pekan ke-${i + 1}`, method: "tunai", status: "disetujui", proofs: [],
+      }),
+    )
+    mondays.forEach((d) =>
+      add({
+        date: iso(y, m, d), type: "income", amount: round(150_000, 350_000),
+        accountId: "kas", fundId: "operasional", categoryId: "infak-harian",
+        description: "Infak harian kotak amal", method: "tunai", status: "disetujui", proofs: [],
+      }),
+    )
+    add({
+      date: iso(y, m, 15), type: "income", amount: round(400_000, 900_000),
+      accountId: "qris", fundId: "operasional", categoryId: "sedekah",
+      description: "Rekap sedekah QRIS", method: "qris", status: "disetujui", proofs: proof("mutasi-qris.png"),
+    })
+    add({
+      date: iso(y, m, 10), type: "income", amount: round(500_000, 2_000_000, 100_000),
+      accountId: "bsi", fundId: "pembangunan", categoryId: "donasi-pembangunan",
+      description: "Donasi renovasi tempat wudhu", counterparty: "Hamba Allah", method: "transfer",
+      status: "disetujui", proofs: proof("bukti-transfer.jpg"),
+    })
+
+    add({
+      date: iso(y, m, 12), type: "income", amount: round(400_000, 600_000),
+      accountId: "kas", fundId: "pendidikan", categoryId: "sponsor",
+      description: "Dukungan kegiatan TPA", method: "tunai", status: "disetujui", proofs: [],
+    })
+    add({
+      date: iso(y, m, 5), type: "expense", amount: round(780_000, 950_000, 10_000),
+      accountId: "bsi", fundId: "operasional", categoryId: "listrik",
+      description: "Tagihan listrik PLN", counterparty: "PLN", method: "transfer", status: "disetujui",
+      proofs: proof("struk-pln.jpg"),
+    })
+    add({
+      date: iso(y, m, 7), type: "expense", amount: round(150_000, 260_000, 10_000),
+      accountId: "kas", fundId: "operasional", categoryId: "air",
+      description: "Tagihan air PDAM", counterparty: "PDAM", method: "tunai", status: "disetujui",
+      proofs: proof("struk-pdam.jpg"),
+    })
+    add({
+      date: iso(y, m, 25), type: "expense", amount: 1_000_000,
+      accountId: "kas", fundId: "operasional", categoryId: "imam",
+      description: "Honorarium imam rawatib", method: "tunai", status: "disetujui", proofs: proof("tanda-terima-imam.jpg"),
+    })
+    add({
+      date: iso(y, m, 25), type: "expense", amount: 500_000,
+      accountId: "kas", fundId: "operasional", categoryId: "muazin",
+      description: "Honorarium muazin", method: "tunai", status: "disetujui", proofs: proof("tanda-terima-muazin.jpg"),
+    })
+    add({
+      date: iso(y, m, 14), type: "expense", amount: round(250_000, 400_000, 10_000),
+      accountId: "kas", fundId: "operasional", categoryId: "kebersihan",
+      description: "Alat dan bahan kebersihan", counterparty: "Toko Berkah", method: "tunai", status: "disetujui",
+      proofs: proof("nota-kebersihan.jpg"),
+    })
+    add({
+      date: iso(y, m, 18), type: "expense", amount: 300_000,
+      accountId: "kas", fundId: "pendidikan", categoryId: "pendidikan",
+      description: "Operasional TPA", method: "tunai", status: "disetujui", proofs: proof("nota-tpa.jpg"),
+    })
+    add({
+      date: iso(y, m, 20), type: "transfer", amount: 4_000_000,
+      accountId: "kas", toAccountId: "bsi", description: "Setor kas ke Bank BSI", method: "transfer",
+      status: "disetujui", proofs: proof("slip-setoran.jpg"),
+    })
+  }
+
+  // Kejadian khusus
+  add({
+    date: "2026-08-12", type: "income", amount: 1_500_000, accountId: "mandiri", fundId: "zakat",
+    categoryId: "zakat", description: "Zakat mal", counterparty: "Hamba Allah", method: "transfer",
+    status: "disetujui", proofs: proof("bukti-zakat.jpg"),
+  })
+  add({
+    date: "2026-09-08", type: "expense", amount: 1_000_000, accountId: "mandiri", fundId: "zakat",
+    categoryId: "sosial", description: "Penyaluran zakat untuk 4 mustahik", method: "transfer",
+    status: "disetujui", proofs: proof("berita-acara-zakat.pdf"), visibility: "agregat",
+  })
+  add({
+    date: "2026-08-22", type: "expense", amount: 1_200_000, accountId: "bsi", fundId: "pembangunan",
+    categoryId: "perawatan", description: "Perbaikan atap serambi", counterparty: "CV Karya Bangun",
+    method: "transfer", status: "disetujui", proofs: proof("kuitansi-atap.jpg"),
+  })
+  add({
+    date: "2026-10-16", type: "expense", amount: 3_500_000, accountId: "bsi", fundId: "pembangunan",
+    categoryId: "pembangunan", description: "Keramik tempat wudhu putri", counterparty: "TB Sumber Rejeki",
+    method: "transfer", status: "disetujui", proofs: proof("kuitansi-keramik.jpg"),
+  })
+  add({
+    date: "2026-11-21", type: "expense", amount: 1_250_000, accountId: "kas", fundId: "operasional",
+    categoryId: "kegiatan", description: "Konsumsi kajian akbar Maulid", method: "tunai",
+    status: "disetujui", proofs: proof("nota-konsumsi.jpg"),
+  })
+  // Menunggu persetujuan
+  add({
+    date: "2026-11-28", type: "expense", amount: 1_250_000, accountId: "bsi", fundId: "pembangunan",
+    categoryId: "perawatan", description: "Pengecatan pagar depan", counterparty: "Pak Dedi",
+    method: "transfer", status: "menunggu", proofs: proof("penawaran-cat.jpg"),
+  })
+  add({
+    date: "2026-11-29", type: "expense", amount: 750_000, accountId: "kas", fundId: "pendidikan",
+    categoryId: "pendidikan", description: "Mikrofon wireless untuk kajian", counterparty: "Toko Audio Jaya",
+    method: "tunai", status: "menunggu", proofs: [],
+  })
+  // Belum ada bukti
+  add({
+    date: "2026-11-28", type: "expense", amount: 350_000, accountId: "kas", fundId: "operasional",
+    categoryId: "kebersihan", description: "Pembelian sapu, pel, dan cairan pembersih",
+    counterparty: "Toko Peralatan", method: "tunai", status: "disetujui", proofs: [],
+  })
+  add({
+    date: "2026-11-26", type: "expense", amount: 200_000, accountId: "kas", fundId: "operasional",
+    categoryId: "konsumsi", description: "Air minum jamaah", method: "tunai", status: "disetujui", proofs: [],
+  })
+
+  drafts.sort((a, b) => a.date.localeCompare(b.date))
+
+  const counters: Record<string, number> = {}
+  const transactions: Transaction[] = drafts.map((d, i) => {
+    const ym = d.date.slice(2, 4) + d.date.slice(5, 7)
+    const prefix = d.type === "income" ? "PM" : d.type === "expense" ? "PK" : "TF"
+    const key = prefix + ym
+    counters[key] = (counters[key] ?? 0) + 1
+    return {
+      visibility: "publik",
+      ...d,
+      id: `t${i + 1}`,
+      number: `${prefix}-${ym}-${String(counters[key]).padStart(3, "0")}`,
+      createdBy: USERS.bendahara,
+      createdAt: `${d.date}T${String(8 + (i % 10)).padStart(2, "0")}:${String((i * 7) % 60).padStart(2, "0")}`,
+    }
+  })
+
+  // Contoh koreksi dari PRD: nominal 500.000 -> 650.000
+  const corrected = transactions.find((t) => t.categoryId === "infak-harian" && t.date.startsWith("2026-11"))
+  const audit: AuditEntry[] = []
+  if (corrected) {
+    corrected.amount = 650_000
+    corrected.corrected = true
+    audit.push({
+      id: "a1", at: `${corrected.date}T19:12`, user: USERS.bendahara, action: "Mengoreksi nominal transaksi",
+      txId: corrected.id, before: "Rp500.000", after: "Rp650.000", reason: "Kesalahan input nominal",
+    })
+  }
+  for (const t of transactions.filter((t) => t.status === "menunggu")) {
+    audit.push({
+      id: `a-${t.id}`, at: t.createdAt, user: USERS.bendahara, action: "Mengajukan pengeluaran",
+      txId: t.id, after: t.description,
+    })
+  }
+  audit.push(
+    { id: "a-rec", at: "2026-11-27T16:40", user: USERS.bendahara, action: "Rekonsiliasi Kas Masjid", before: "Sistem", after: "Sesuai, tanpa selisih" },
+    { id: "a-role", at: "2026-11-02T09:05", user: USERS.ketua, action: "Mengubah batas persetujuan", before: "Rp1.000.000", after: "Rp500.000", reason: "Keputusan rapat pengurus" },
+  )
+  audit.sort((a, b) => b.at.localeCompare(a.at))
+
+  return {
+    version: 1,
+    role: "bendahara",
+    transactions,
+    audit,
+    reconciliations: [],
+    seq: transactions.length,
+  }
+}

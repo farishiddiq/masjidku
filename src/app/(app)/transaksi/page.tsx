@@ -1,0 +1,13 @@
+import type { Metadata } from "next"
+import { Suspense } from "react"
+import { TransactionsView } from "./transactions-view"
+
+export const metadata: Metadata = { title: "Transaksi" }
+
+export default function TransaksiPage() {
+  return (
+    <Suspense>
+      <TransactionsView />
+    </Suspense>
+  )
+}

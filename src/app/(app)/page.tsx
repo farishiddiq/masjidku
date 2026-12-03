@@ -1,0 +1,230 @@
+"use client"
+
+import Link from "next/link"
+import { useState } from "react"
+import {
+  ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChartColumn, ChevronRight, Clock, Paperclip,
+} from "lucide-react"
+import { ChoiceGroup } from "@/components/app/choice-group"
+import { CashflowChart } from "@/components/app/charts"
+import { TransactionRow } from "@/components/app/transaction-row"
+import { ACCOUNTS, DEMO_TODAY, FUNDS, MOSQUE } from "@/lib/demo-data"
+import { longDate, monthLabel, monthShort, rupiah, shiftMonth, signedRupiah } from "@/lib/format"
+import { addDays, flows, fundBalance, monthRange, needsProof, totalBalance } from "@/lib/ledger"
+import { useDemo } from "@/lib/store"
+import { cn } from "@/lib/utils"
+
+type Period = "hari" | "minggu" | "bulan" | "tahun"
+
+function periodRange(period: Period) {
+  switch (period) {
+    case "hari":
+      return { from: DEMO_TODAY, to: DEMO_TODAY, label: longDate(DEMO_TODAY) }
+    case "minggu":
+      return { from: addDays(DEMO_TODAY, -6), to: DEMO_TODAY, label: "7 hari terakhir" }
+    case "bulan":
+      return { ...monthRange(DEMO_TODAY.slice(0, 7)), label: monthLabel(DEMO_TODAY.slice(0, 7)) }
+    case "tahun":
+      return { from: `${DEMO_TODAY.slice(0, 4)}-01-01`, to: DEMO_TODAY, label: `Tahun ${DEMO_TODAY.slice(0, 4)}` }
+  }
+}
+
+const QUICK = [
+  { href: "/catat?jenis=pemasukan", label: "Pemasukan", icon: ArrowDownLeft },
+  { href: "/catat?jenis=pengeluaran", label: "Pengeluaran", icon: ArrowUpRight },
+  { href: "/catat?jenis=transfer", label: "Transfer", icon: ArrowLeftRight },
+  { href: "/laporan", label: "Laporan", icon: ChartColumn },
+]
+
+export default function DashboardPage() {
+  const { transactions, role } = useDemo()
+  const [period, setPeriod] = useState<Period>("bulan")
+  const range = periodRange(period)
+  const { income, expense, net } = flows(transactions, range)
+  const total = totalBalance(transactions)
+
+  const pending = transactions.filter((t) => t.status === "menunggu")
+  const missingProof = transactions.filter(needsProof)
+  const recent = [...transactions]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 5)
+
+  const currentMonth = DEMO_TODAY.slice(0, 7)
+  const chartData = Array.from({ length: 6 }, (_, i) => {
+    const key = shiftMonth(currentMonth, i - 5)
+    const f = flows(transactions, monthRange(key))
+    return { key, short: monthShort(Number(key.slice(5))), label: monthLabel(key), income: f.income, expense: f.expense }
+  })
+
+  const funds = FUNDS.map((f) => ({ ...f, balance: fundBalance(transactions, f.id) })).filter((f) => f.balance !== 0)
+
+  return (
+    <div className="flex flex-col gap-6 px-4 pt-safe">
+      <header className="flex items-center justify-between pt-5">
+        <div className="min-w-0">
+          <p className="text-sm text-muted-foreground">
+            Assalamu&apos;alaikum, {role === "ketua" ? "Ketua DKM" : "Bendahara"}
+          </p>
+          <h1 className="truncate text-xl font-semibold">{MOSQUE.name}</h1>
+        </div>
+        <Link
+          href="/lainnya"
+          aria-label="Profil dan pengaturan"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        >
+          {role === "ketua" ? "HM" : "AH"}
+        </Link>
+      </header>
+
+      {/* Saldo utama */}
+      <section aria-labelledby="saldo-title" className="rounded-2xl bg-card p-5 ring-1 ring-foreground/5">
+        <h2 id="saldo-title" className="text-sm text-muted-foreground">Total saldo</h2>
+        <p className="mt-1 text-3xl font-semibold tabular-nums">{rupiah(total)}</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Seluruh kas dan rekening ·{" "}
+          <Link href="/kas" className="font-medium text-primary underline-offset-4 hover:underline">
+            {ACCOUNTS.length} rekening
+          </Link>
+        </p>
+
+        <div className="mt-5 border-t pt-4">
+          <ChoiceGroup
+            name="periode"
+            legend="Periode ringkasan"
+            hideLegend
+            variant="segment"
+            value={period}
+            onChange={setPeriod}
+            options={[
+              { value: "hari", label: "Hari ini" },
+              { value: "minggu", label: "Minggu" },
+              { value: "bulan", label: "Bulan" },
+              { value: "tahun", label: "Tahun" },
+            ]}
+          />
+          <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">{range.label}</p>
+          <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3">
+            <div>
+              <dt className="text-xs text-muted-foreground">Pemasukan</dt>
+              <dd className="text-base font-semibold text-positive tabular-nums">{rupiah(income)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Pengeluaran</dt>
+              <dd className="text-base font-semibold text-negative tabular-nums">{rupiah(expense)}</dd>
+            </div>
+            <div className="col-span-2 flex items-baseline justify-between rounded-xl bg-muted px-3 py-2">
+              <dt className="text-xs text-muted-foreground">Selisih bersih</dt>
+              <dd className="text-sm font-semibold tabular-nums">{signedRupiah(net)}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      {/* Aksi cepat */}
+      <nav aria-label="Aksi cepat">
+        <ul className="grid grid-cols-4 gap-2">
+          {QUICK.map((q) => (
+            <li key={q.href}>
+              <Link
+                href={q.href}
+                className="flex flex-col items-center gap-2 rounded-2xl bg-card px-1 py-3 text-xs font-medium ring-1 ring-foreground/5 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <span className="flex size-10 items-center justify-center rounded-full bg-accent text-accent-foreground">
+                  <q.icon className="size-5" aria-hidden />
+                </span>
+                {q.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      {/* Perlu tindakan */}
+      {(pending.length > 0 || missingProof.length > 0) && (
+        <section aria-labelledby="todo-title">
+          <h2 id="todo-title" className="mb-2 text-sm font-semibold">Perlu tindakan</h2>
+          <ul className="overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/5">
+            {pending.length > 0 && (
+              <li>
+                <Link
+                  href="/persetujuan"
+                  className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+                >
+                  <span className="flex size-9 items-center justify-center rounded-full bg-warning-surface text-warning">
+                    <Clock className="size-4" aria-hidden />
+                  </span>
+                  <span className="flex-1 text-sm">
+                    <span className="font-semibold tabular-nums">{pending.length}</span> pengeluaran menunggu persetujuan
+                  </span>
+                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
+            )}
+            {missingProof.length > 0 && (
+              <li className={cn(pending.length > 0 && "border-t")}>
+                <Link
+                  href="/transaksi?filter=tanpa-bukti"
+                  className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+                >
+                  <span className="flex size-9 items-center justify-center rounded-full bg-warning-surface text-warning">
+                    <Paperclip className="size-4" aria-hidden />
+                  </span>
+                  <span className="flex-1 text-sm">
+                    <span className="font-semibold tabular-nums">{missingProof.length}</span> pengeluaran belum ada bukti
+                  </span>
+                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
+
+      {/* Arus kas */}
+      <section aria-labelledby="arus-title" className="rounded-2xl bg-card p-5 ring-1 ring-foreground/5">
+        <h2 id="arus-title" className="mb-3 text-sm font-semibold">Arus kas 6 bulan terakhir</h2>
+        <CashflowChart data={chartData} />
+      </section>
+
+      {/* Saldo per dana */}
+      <section aria-labelledby="dana-title">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 id="dana-title" className="text-sm font-semibold">Saldo per jenis dana</h2>
+          <Link href="/kas?tab=dana" className="inline-flex min-h-11 items-center text-sm font-medium text-primary">
+            Semua dana
+          </Link>
+        </div>
+        <ul className="overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/5">
+          {funds.map((f, i) => (
+            <li key={f.id} className={cn("flex min-h-12 items-center justify-between gap-3 px-4 py-3", i > 0 && "border-t")}>
+              <span className="min-w-0 truncate text-sm">
+                {f.name}
+                {f.restricted && <span className="ml-2 text-xs text-muted-foreground">Terbatas</span>}
+              </span>
+              <span className="shrink-0 text-sm font-semibold tabular-nums">{rupiah(f.balance)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Transaksi terbaru */}
+      <section aria-labelledby="terbaru-title">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 id="terbaru-title" className="text-sm font-semibold">Transaksi terbaru</h2>
+          <Link href="/transaksi" className="inline-flex min-h-11 items-center text-sm font-medium text-primary">
+            Lihat semua
+          </Link>
+        </div>
+        <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/5">
+          {recent.map((tx) => (
+            <TransactionRow key={tx.id} tx={tx} />
+          ))}
+        </ul>
+      </section>
+
+      <p className="pb-2 text-center text-xs text-muted-foreground text-pretty">
+        Mode demo · angka ilustratif, bukan data keuangan riil.
+      </p>
+    </div>
+  )
+}
