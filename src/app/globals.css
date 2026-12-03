@@ -53,6 +53,7 @@
 }
 
 :root {
+  color-scheme: light;
   --background: oklch(0.983 0.007 100);
   --foreground: oklch(0.21 0.02 255);
   --card: oklch(1 0 0);
@@ -77,6 +78,9 @@
   --warning-surface: oklch(0.987 0.022 95.277);
   --chart-1: #047857;
   --chart-2: #d97706;
+  --mascot-body: oklch(0.432 0.095 166.913);
+  --mascot-shade: oklch(0.34 0.07 168);
+  --mascot-gold: #d97706;
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
@@ -92,37 +96,44 @@
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+  /* Palet gelap: hijau-arang, bukan abu netral. Semua pasangan teks diukur >=7:1; batas isian >=3:1. */
+  --background: oklch(0.17 0.012 165);
+  --foreground: oklch(0.95 0.01 100);
+  --card: oklch(0.215 0.014 165);
+  --card-foreground: oklch(0.95 0.01 100);
+  --popover: oklch(0.215 0.014 165);
+  --popover-foreground: oklch(0.95 0.01 100);
+  --primary: oklch(0.72 0.14 165);
+  --primary-foreground: oklch(0.18 0.03 165);
+  --secondary: oklch(0.26 0.014 165);
+  --secondary-foreground: oklch(0.95 0.01 100);
+  --muted: oklch(0.26 0.014 165);
+  --muted-foreground: oklch(0.76 0.015 100);
+  --accent: oklch(0.3 0.04 166);
+  --accent-foreground: oklch(0.85 0.09 166);
+  --destructive: oklch(0.74 0.17 25);
+  --border: oklch(0.32 0.014 165);
+  --input: oklch(0.55 0.02 165);
+  --ring: oklch(0.75 0.13 165);
+  --positive: oklch(0.78 0.14 165);
+  --negative: oklch(0.74 0.17 25);
+  --warning: oklch(0.8 0.15 70);
+  --warning-surface: oklch(0.3 0.05 80);
+  /* Divalidasi validate_palette.js (dark, permukaan #131c18): lolos CVD, pita lightness, kontras */
+  --chart-1: #26ab7b;
+  --chart-2: #cc8a12;
+  --mascot-body: oklch(0.62 0.13 165);
+  --mascot-shade: oklch(0.44 0.09 165);
+  --mascot-gold: #d99a1c;
+  --sidebar: oklch(0.215 0.014 165);
+  --sidebar-foreground: oklch(0.95 0.01 100);
+  --sidebar-primary: oklch(0.72 0.14 165);
+  --sidebar-primary-foreground: oklch(0.18 0.03 165);
+  --sidebar-accent: oklch(0.3 0.04 166);
+  --sidebar-accent-foreground: oklch(0.85 0.09 166);
+  --sidebar-border: oklch(0.32 0.014 165);
+  --sidebar-ring: oklch(0.75 0.13 165);
 }
 
 @layer base {

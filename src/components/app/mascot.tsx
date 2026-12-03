@@ -13,9 +13,9 @@ import { cn } from "@/lib/utils"
  */
 export type MascotPose = "wave" | "cheer" | "look" | "rest"
 
-const GOLD = "var(--chart-2)"
-const BODY = "var(--primary)"
-const SHADE = "var(--accent-foreground)"
+const GOLD = "var(--mascot-gold)"
+const BODY = "var(--mascot-body)"
+const SHADE = "var(--mascot-shade)"
 
 function Arm({ d }: { d: string }) {
   return <path d={d} fill="none" stroke={BODY} strokeWidth={7} strokeLinecap="round" />

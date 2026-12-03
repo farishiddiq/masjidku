@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import { IBM_Plex_Sans } from "next/font/google"
 import { Toaster } from "@/components/ui/sonner"
+import { THEME_INIT_SCRIPT } from "@/lib/theme"
 import "./globals.css"
 
 const plex = IBM_Plex_Sans({
@@ -20,12 +21,18 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f9fbfa",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f9fbfa" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b110e" },
+  ],
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={`${plex.variable} antialiased`}>
+    <html lang="id" className={`${plex.variable} antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-dvh bg-background">
         {children}
         <Toaster position="top-center" />

@@ -13,10 +13,12 @@ import {
 import { Button } from "@/components/ui/button"
 import { MOSQUE, USERS } from "@/lib/demo-data"
 import { resetDemo, setRole, useDemo } from "@/lib/store"
+import { type ThemePref, useTheme } from "@/lib/theme"
 import type { Role } from "@/lib/types"
 
 export default function LainnyaPage() {
   const { role, transactions } = useDemo()
+  const { pref, setPref } = useTheme()
   const [resetOpen, setResetOpen] = useState(false)
   const pending = transactions.filter((t) => t.status === "menunggu").length
 
@@ -51,6 +53,23 @@ export default function LainnyaPage() {
               ]}
             />
           </div>
+        </section>
+
+        <section aria-labelledby="tampilan" className="rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
+          <h2 id="tampilan" className="sr-only">Tampilan</h2>
+          <ChoiceGroup<ThemePref>
+            name="tampilan"
+            legend="Tampilan"
+            variant="segment"
+            value={pref}
+            onChange={setPref}
+            options={[
+              { value: "system", label: "Otomatis" },
+              { value: "light", label: "Terang" },
+              { value: "dark", label: "Gelap" },
+            ]}
+          />
+          <p className="mt-2 text-xs text-muted-foreground text-pretty">Otomatis mengikuti pengaturan perangkat. Laporan yang dicetak selalu terang.</p>
         </section>
 
         <nav aria-label="Menu lainnya">
