@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useState } from "react"
-import { ChevronRight, Globe, History, Landmark, QrCode, RotateCcw, ShieldCheck } from "lucide-react"
+import { CaretRight as ChevronRight, Globe, ClockCounterClockwise as History, Bank as Landmark, QrCode, ArrowCounterClockwise as RotateCcw, ShieldCheck } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { PageHeader } from "@/components/app/page-header"

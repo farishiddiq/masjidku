@@ -1,9 +1,10 @@
 "use client"
 
 import { txHref } from "@/lib/routes"
+import { Mascot } from "@/components/app/mascot"
 import Link from "next/link"
 import { useState } from "react"
-import { Check, Paperclip, ShieldCheck, X } from "lucide-react"
+import { Check, Paperclip, X } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/app/page-header"
 import { txSubtitle } from "@/components/app/transaction-row"
@@ -55,9 +56,7 @@ export default function PersetujuanPage() {
 
         {pending.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-card px-6 py-10 text-center ring-1 ring-foreground/5">
-            <span className="flex size-12 items-center justify-center rounded-full bg-accent text-accent-foreground" aria-hidden>
-              <ShieldCheck className="size-6" />
-            </span>
+            <Mascot pose="cheer" className="size-28 text-foreground" />
             <p className="font-medium">Tidak ada pengajuan yang menunggu</p>
             <Link href="/transaksi" className="inline-flex h-11 items-center rounded-xl border px-4 text-sm font-medium hover:bg-muted">
               Lihat riwayat transaksi
@@ -67,7 +66,7 @@ export default function PersetujuanPage() {
           <ul className="flex flex-col gap-3">
             {pending.map((t) => (
               <li key={t.id} className="rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
-                <Link href={txHref(t.id)} className="block rounded-lg focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                <Link href={txHref(t.id)} className="block rounded-lg focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="min-w-0 truncate font-medium">{t.description}</p>
                     <p className="shrink-0 font-semibold text-negative tabular-nums">-{rupiah(t.amount)}</p>

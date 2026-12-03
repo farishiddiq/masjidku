@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronLeft, ChevronRight, Lock } from "lucide-react"
+import { Mascot } from "@/components/app/mascot"
+import { CaretLeft as ChevronLeft, CaretRight as ChevronRight, Lock } from "@phosphor-icons/react/ssr"
 import { CategoryBars } from "@/components/app/charts"
 import { Button } from "@/components/ui/button"
 import { DEMO_TODAY, FUNDS, MOSQUE } from "@/lib/demo-data"
@@ -34,6 +35,7 @@ export function PublicView() {
   return (
     <div className="mx-auto min-h-dvh w-full max-w-xl px-4 pt-safe pb-safe">
       <header className="pt-8 pb-6 text-center">
+        <Mascot pose="wave" className="mx-auto -mb-1 size-24 text-foreground" />
         <p className="text-sm font-medium text-primary">Transparansi keuangan</p>
         <h1 className="mt-1 text-2xl font-semibold text-balance">{MOSQUE.name}</h1>
         <p className="text-sm text-muted-foreground">{MOSQUE.address}</p>

@@ -3,7 +3,7 @@
 import { txHref } from "@/lib/routes"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useRef, useState } from "react"
-import { Camera, Clock, FileText, Info, Paperclip, X } from "lucide-react"
+import { Camera, Clock, FileText, Info, Paperclip, X } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { NativeSelect } from "@/components/app/native-select"
@@ -244,7 +244,7 @@ export function RecordForm() {
                   setDigits(String(amount + v))
                   clearError("amount")
                 }}
-                className="min-h-11 rounded-full bg-muted px-3 text-sm font-medium tabular-nums hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="min-h-11 rounded-full bg-muted px-3 text-sm font-medium tabular-nums hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
                 aria-label={`Tambah ${rupiah(v)}`}
               >
                 +{v >= 1_000_000 ? `${v / 1_000_000} jt` : `${v / 1_000} rb`}
@@ -443,7 +443,7 @@ export function RecordForm() {
                     type="button"
                     onClick={() => removeProof(p.url)}
                     aria-label={`Hapus ${p.name}`}
-                    className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-full bg-card/90 text-foreground ring-1 ring-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-full bg-card/90 text-foreground ring-1 ring-foreground/10 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <X className="size-4" aria-hidden />
                   </button>
@@ -452,7 +452,7 @@ export function RecordForm() {
             </ul>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50">
+            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring">
               <Camera className="size-4" aria-hidden />
               Ambil foto
               <input
@@ -466,7 +466,7 @@ export function RecordForm() {
                 }}
               />
             </label>
-            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50">
+            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring">
               <Paperclip className="size-4" aria-hidden />
               Pilih file
               <input

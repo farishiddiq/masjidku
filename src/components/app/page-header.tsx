@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ChevronLeft } from "lucide-react"
+import { CaretLeft as ChevronLeft } from "@phosphor-icons/react/ssr"
 
 export function PageHeader({
   title,
@@ -22,7 +22,7 @@ export function PageHeader({
           <Link
             href={backHref}
             aria-label="Kembali"
-            className="flex size-11 shrink-0 items-center justify-center rounded-xl text-foreground hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl text-foreground hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
           >
             <ChevronLeft className="size-6" aria-hidden />
           </Link>

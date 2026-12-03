@@ -43,7 +43,7 @@ export function ChoiceGroup<T extends string>({
           <label
             key={option.value}
             className={cn(
-              "relative flex cursor-pointer items-center justify-center text-sm font-medium select-none has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+              "relative flex cursor-pointer items-center justify-center text-sm font-medium select-none has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring",
               variant === "chip" &&
                 "min-h-11 rounded-full border border-input bg-card px-4 text-foreground has-[:checked]:border-primary has-[:checked]:bg-accent has-[:checked]:text-accent-foreground",
               variant === "segment" &&

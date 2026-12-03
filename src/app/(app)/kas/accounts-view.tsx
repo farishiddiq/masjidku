@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useState } from "react"
-import { ArrowLeftRight, Banknote, Building2, Lock, QrCode, Scale } from "lucide-react"
+import { ArrowsLeftRight as ArrowLeftRight, Money as Banknote, Buildings as Building2, Lock, QrCode, Scales as Scale } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { PageHeader } from "@/components/app/page-header"
@@ -113,7 +113,7 @@ export function AccountsView() {
             </ul>
             <Link
               href="/catat?jenis=transfer"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-medium hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-medium hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
             >
               <ArrowLeftRight className="size-4" aria-hidden />
               Transfer antar kas

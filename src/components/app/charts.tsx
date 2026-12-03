@@ -58,7 +58,7 @@ export function CashflowChart({ data }: { data: CashflowPoint[] }) {
 
       {/* mt-7: ruang untuk label sumbu teratas yang menjorok ke atas setengah tingginya */}
       <div className="mt-7 flex gap-2" aria-hidden>
-        <div className="relative h-40 w-10 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">
+        <div className="relative h-40 w-10 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
           {ticks.map((t) => (
             <span key={t} className="absolute right-0 -translate-y-1/2" style={{ bottom: pct(t) }}>
               {t === 0 ? "0" : compactRupiah(t)}
@@ -84,7 +84,7 @@ export function CashflowChart({ data }: { data: CashflowPoint[] }) {
               aria-pressed={active}
               aria-label={`${d.label}: pemasukan ${rupiah(d.income)}, pengeluaran ${rupiah(d.expense)}`}
               className={cn(
-                "flex h-full flex-1 items-end justify-center gap-0.5 rounded-lg focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                "flex h-full flex-1 items-end justify-center gap-0.5 rounded-lg focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none",
                 active && "bg-muted/70",
               )}
             >
@@ -109,7 +109,7 @@ export function CashflowChart({ data }: { data: CashflowPoint[] }) {
       </div>
 
       <details className="mt-3 text-sm">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-medium text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-medium text-primary focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none">
           Lihat sebagai tabel
         </summary>
         <table className="mt-2 w-full text-sm tabular-nums">

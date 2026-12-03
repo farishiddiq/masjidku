@@ -3,9 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Suspense } from "react"
-import {
-  ChartColumn, Ellipsis, Globe, History, House, Landmark, Plus, ReceiptText, ShieldCheck,
-} from "lucide-react"
+import { ChartBar as ChartColumn, DotsThree as Ellipsis, Globe, ClockCounterClockwise as History, House, Bank as Landmark, Plus, Receipt as ReceiptText, ShieldCheck } from "@phosphor-icons/react/ssr"
 import { cn } from "@/lib/utils"
 import { MOSQUE } from "@/lib/demo-data"
 import { useDemo } from "@/lib/store"
@@ -82,7 +80,7 @@ function Sidebar({ pathname }: { pathname: string }) {
       </div>
       <Link
         href="/catat"
-        className="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
       >
         <Plus className="size-4" aria-hidden />
         Catat transaksi
@@ -97,7 +95,7 @@ function Sidebar({ pathname }: { pathname: string }) {
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                    "flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none",
                     active && "bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground",
                   )}
                 >
@@ -116,7 +114,7 @@ function Sidebar({ pathname }: { pathname: string }) {
       </nav>
       <Link
         href="/publik"
-        className="mt-auto flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="mt-auto flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
       >
         <Globe className="size-5" aria-hidden />
         Halaman publik
@@ -142,7 +140,7 @@ function BottomNav({ pathname }: { pathname: string }) {
               <li key={item.href} className="flex justify-center">
                 <Link
                   href={item.href}
-                  className="flex flex-col items-center gap-1 pt-1.5 pb-2 text-xs font-medium text-foreground focus-visible:outline-none [&:focus-visible>span]:ring-3 [&:focus-visible>span]:ring-ring/50"
+                  className="flex flex-col items-center gap-1 pt-1.5 pb-2 text-xs font-medium text-foreground focus-visible:outline-none [&:focus-visible>span]:ring-3 [&:focus-visible>span]:ring-ring"
                 >
                   <span className="flex h-9 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
                     <item.icon className="size-5" aria-hidden />
@@ -162,10 +160,13 @@ function BottomNav({ pathname }: { pathname: string }) {
                   active && "text-primary",
                 )}
               >
-                <item.icon className="size-6" strokeWidth={active ? 2.25 : 1.75} aria-hidden />
+                <item.icon className="size-6" weight={active ? "fill" : "regular"} aria-hidden />
                 {item.label}
                 {item.href === "/lainnya" && pending > 0 && (
-                  <span className="absolute top-2 left-1/2 ml-2 size-2 rounded-full bg-warning" aria-hidden />
+                  <>
+                    <span className="absolute top-2 left-1/2 ml-2 size-2 rounded-full bg-warning" aria-hidden />
+                    <span className="sr-only">, {pending} transaksi menunggu persetujuan</span>
+                  </>
                 )}
               </Link>
             </li>

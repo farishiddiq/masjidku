@@ -1,8 +1,9 @@
 "use client"
 
 import Link from "next/link"
+import { Mascot } from "@/components/app/mascot"
 import { useState } from "react"
-import { Camera, CircleCheck, Clock, FileText, Paperclip, PencilLine, TriangleAlert, Ban } from "lucide-react"
+import { Camera, CheckCircle as CircleCheck, Clock, FileText, Paperclip, PencilSimpleLine as PencilLine, Warning as TriangleAlert, Prohibit as Ban } from "@phosphor-icons/react/ssr"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/app/page-header"
 import { TxAmount, TxIcon } from "@/components/app/transaction-row"
@@ -41,6 +42,7 @@ export function TransactionDetail({ id }: { id: string }) {
       <>
         <PageHeader title="Transaksi" backHref="/transaksi" />
         <div className="mx-4 mt-6 flex flex-col items-center gap-3 rounded-2xl bg-card px-6 py-10 text-center ring-1 ring-foreground/5">
+          <Mascot pose="look" className="size-28 text-foreground" />
           <p className="font-medium">Transaksi tidak ditemukan</p>
           <p className="text-sm text-muted-foreground text-pretty">Mungkin data demo sudah direset.</p>
           <Link href="/transaksi" className="inline-flex h-11 items-center rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground">
@@ -146,7 +148,7 @@ export function TransactionDetail({ id }: { id: string }) {
               ].map((opt) => (
                 <label
                   key={opt.label}
-                  className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-input text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
+                  className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-input text-sm font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring"
                 >
                   <opt.icon className="size-4" aria-hidden />
                   {opt.label}

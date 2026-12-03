@@ -1,10 +1,9 @@
 "use client"
 
 import Link from "next/link"
+import { Mascot } from "@/components/app/mascot"
 import { useState } from "react"
-import {
-  ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChartColumn, ChevronRight, Clock, Paperclip,
-} from "lucide-react"
+import { ArrowDownLeft, ArrowsLeftRight as ArrowLeftRight, ArrowUpRight, ChartBar as ChartColumn, CaretRight as ChevronRight, Clock, Paperclip } from "@phosphor-icons/react/ssr"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { CashflowChart } from "@/components/app/charts"
 import { TransactionRow } from "@/components/app/transaction-row"
@@ -70,7 +69,7 @@ export default function DashboardPage() {
         <Link
           href="/lainnya"
           aria-label="Profil dan pengaturan"
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
         >
           {role === "ketua" ? "HM" : "AH"}
         </Link>
@@ -127,10 +126,10 @@ export default function DashboardPage() {
             <li key={q.href}>
               <Link
                 href={q.href}
-                className="flex flex-col items-center gap-2 rounded-2xl bg-card px-1 py-3 text-xs font-medium ring-1 ring-foreground/5 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="flex flex-col items-center gap-2 rounded-2xl bg-card px-1 py-3 text-xs font-medium ring-1 ring-foreground/5 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <span className="flex size-10 items-center justify-center rounded-full bg-accent text-accent-foreground">
-                  <q.icon className="size-5" aria-hidden />
+                  <q.icon className="size-6" weight="duotone" aria-hidden />
                 </span>
                 {q.label}
               </Link>
@@ -138,6 +137,16 @@ export default function DashboardPage() {
           ))}
         </ul>
       </nav>
+
+      {/* Semua beres */}
+      {pending.length === 0 && missingProof.length === 0 && (
+        <section aria-label="Status pekerjaan" className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/5">
+          <Mascot pose="cheer" className="size-20 shrink-0 text-foreground" />
+          <p className="text-sm text-pretty">
+            <span className="font-semibold">Semua beres.</span> Tidak ada pengajuan yang menunggu dan semua pengeluaran sudah berbukti.
+          </p>
+        </section>
+      )}
 
       {/* Perlu tindakan */}
       {(pending.length > 0 || missingProof.length > 0) && (

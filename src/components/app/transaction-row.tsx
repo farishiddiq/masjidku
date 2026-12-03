@@ -1,6 +1,6 @@
 import { txHref } from "@/lib/routes"
 import Link from "next/link"
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Clock, Paperclip } from "lucide-react"
+import { ArrowDownLeft, ArrowsLeftRight as ArrowLeftRight, ArrowUpRight, Clock, Paperclip } from "@phosphor-icons/react/ssr"
 import { cn } from "@/lib/utils"
 import { rupiah, shortDate } from "@/lib/format"
 import { needsProof } from "@/lib/ledger"
@@ -20,7 +20,7 @@ export function TxIcon({ type, className }: { type: Transaction["type"]; classNa
       )}
       aria-hidden
     >
-      <Icon className="size-5" />
+      <Icon className="size-5" weight="bold" aria-hidden />
     </span>
   )
 }

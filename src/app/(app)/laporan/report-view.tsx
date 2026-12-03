@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronLeft, ChevronRight, FileSpreadsheet, Printer } from "lucide-react"
+import { CaretLeft as ChevronLeft, CaretRight as ChevronRight, FileXls as FileSpreadsheet, Printer } from "@phosphor-icons/react/ssr"
 import { CategoryBars } from "@/components/app/charts"
 import { ChoiceGroup } from "@/components/app/choice-group"
 import { PageHeader } from "@/components/app/page-header"
@@ -215,7 +215,7 @@ export function ReportView() {
         </section>
 
         <details className="rounded-2xl bg-card ring-1 ring-foreground/5">
-          <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+          <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-semibold focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none">
             Rincian transaksi ({rows.length})
           </summary>
           <table className="w-full text-xs tabular-nums">

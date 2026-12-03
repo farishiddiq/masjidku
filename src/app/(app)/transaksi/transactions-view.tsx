@@ -1,8 +1,9 @@
 "use client"
 
 import { useSearchParams } from "next/navigation"
+import { Mascot } from "@/components/app/mascot"
 import { useState } from "react"
-import { Search, SlidersHorizontal, X } from "lucide-react"
+import { MagnifyingGlass as Search, SlidersHorizontal, X } from "@phosphor-icons/react/ssr"
 import { NativeSelect } from "@/components/app/native-select"
 import { PageHeader } from "@/components/app/page-header"
 import { TransactionRow } from "@/components/app/transaction-row"
@@ -122,7 +123,7 @@ export function TransactionsView() {
                 aria-checked={quick === f.id}
                 onClick={() => setQuick(f.id)}
                 className={cn(
-                  "min-h-11 rounded-full border border-input bg-card px-4 text-sm font-medium whitespace-nowrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  "min-h-11 rounded-full border border-input bg-card px-4 text-sm font-medium whitespace-nowrap focus-visible:ring-3 focus-visible:ring-ring focus-visible:outline-none",
                   quick === f.id && "border-primary bg-accent text-accent-foreground",
                 )}
               >
@@ -136,6 +137,7 @@ export function TransactionsView() {
       <div className="mt-4 flex flex-col gap-4 px-4">
         {groups.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-card px-6 py-10 text-center ring-1 ring-foreground/5">
+            <Mascot pose="look" className="size-28 text-foreground" />
             <p className="font-medium text-balance">Tidak ada transaksi yang cocok</p>
             <p className="text-sm text-muted-foreground text-pretty">Coba ubah kata kunci atau hapus filter.</p>
             <Button variant="outline" onClick={resetAll}>Hapus semua filter</Button>
