@@ -69,5 +69,9 @@ export function crossfade(update: () => void) {
     update()
     return
   }
-  document.startViewTransition(update)
+  // Tanda untuk CSS: crossfade layar penuh hanya berlaku untuk transisi ini, bukan perpindahan halaman.
+  const root = document.documentElement
+  root.dataset.vt = "crossfade"
+  const t = document.startViewTransition(update)
+  t.finished.finally(() => { delete root.dataset.vt })
 }

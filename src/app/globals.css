@@ -452,9 +452,11 @@
 ::view-transition-new(.vt-back) {
   animation: 200ms ease-out 60ms both vt-fade-in, 260ms var(--ease-out-soft) both vt-from-left;
 }
-@keyframes vt-rise { from { translate: 0 10px; } }
+/* Isi halaman yang menyusul setelah rute tampil (Transaksi, Kas). Mulai dari 55%, bukan 0%: halaman lama sudah
+ * diganti seketika, jadi memulai dari transparan penuh membuat layar sempat kosong lalu muncul (berkedip). */
+@keyframes vt-reveal-in { from { opacity: 0.55; } }
 ::view-transition-new(.vt-reveal) {
-  animation: 200ms ease-out both vt-fade-in, 300ms var(--ease-out-soft) both vt-rise;
+  animation: 140ms ease-out both vt-reveal-in;
 }
 /* Pindah tab = tukar halaman seketika. Crossfade dua halaman penuh membuat teks saling menimpa dan layar
  * sempat nyaris kosong di tengah (terasa berkedip), apalagi bila halaman tujuan masih punya reveal sendiri. */
@@ -462,11 +464,19 @@
 ::view-transition-new(.vt-fade) {
   animation: none;
 }
-/* Ganti tema: crossfade seluruh layar alih-alih warna meloncat. */
+/* Perpindahan halaman: lapisan dasar (root) tidak dianimasikan. Kalau tidak, halaman lama memudar di atas
+ * halaman baru selama ~220ms dan terlihat seperti bayangan/kedip. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 220ms;
+  animation: none;
 }
+/* Ganti tema (crossfade() di motion.ts memberi html[data-vt=crossfade]): seluruh layar crossfade alih-alih warna meloncat. */
+html[data-vt="crossfade"]::view-transition-old(root),
+html[data-vt="crossfade"]::view-transition-new(root) {
+  animation: 220ms both;
+}
+html[data-vt="crossfade"]::view-transition-old(root) { animation-name: vt-fade-out; }
+html[data-vt="crossfade"]::view-transition-new(root) { animation-name: vt-fade-in; }
 /*
  * Menu bawah & sidebar adalah "chrome" yang menetap di semua halaman, jadi tidak ikut crossfade.
  * Bawaan browser memudarkan snapshot lama dan memunculkan yang baru; di tengah transisi menu terlihat
